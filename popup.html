@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeLink Guardian v2</title>
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="brand">
+      <img src="../../icons/icon-48.png" alt="SafeLink Guardian" width="28" height="28" />
+      <div>
+        <h1>SafeLink Guardian <span>v2</span></h1>
+        <p>Browse Smart. Verify First.</p>
+      </div>
+    </div>
+    <span class="badge badge-offline" id="modeBadge">Offline Core</span>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="SafeLink sections">
+    <button class="tab active" role="tab" aria-selected="true" data-tab="shield">Shield</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="check">Check</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="learn">Learn</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="more">More</button>
+  </nav>
+
+  <main class="content">
+    <!-- TAB 1: SHIELD (Overview + One-Tap Toggles) -->
+    <section class="panel active" id="tab-shield" role="tabpanel">
+      <div class="status-card sev-safe" id="statusCard">
+        <div class="score-ring">
+          <svg width="70" height="70" viewBox="0 0 70 70" aria-hidden="true">
+            <circle cx="35" cy="35" r="29" fill="none" stroke="rgba(15,23,42,0.1)" stroke-width="6"></circle>
+            <circle id="ringArc" cx="35" cy="35" r="29" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="182.21" stroke-dashoffset="182.21"></circle>
+          </svg>
+          <div class="score-ring-value">
+            <strong id="pageScore" style="font-size: 20px;">0</strong>
+            <small>RISK</small>
+          </div>
+        </div>
+        <div class="status-meta">
+          <span class="badge badge-safe" id="pageSeverityBadge">Protected</span>
+          <h2 id="pageVerdict">Safe to Browse</h2>
+          <p id="pageHost">Current tab looks clean</p>
+        </div>
+      </div>
+
+      <div id="pageReasonsWrap" class="reasons-wrap hidden">
+        <h3 class="section-label">Why this page was flagged</h3>
+        <ul id="pageReasons" class="reason-list"></ul>
+      </div>
+
+      <div class="dom-pills hidden" id="domPills"></div>
+
+      <div class="toggles-card">
+        <h3 class="section-label">3-Layer Protection</h3>
+        <label class="toggle-row">
+          <div>
+            <strong>URL &amp; DOM Check</strong>
+            <span>Typosquatting, fake buttons, overlays</span>
+          </div>
+          <input type="checkbox" id="toggleUrlDom" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <div>
+            <strong>Anti-ClickFix Guard</strong>
+            <span>Blocks deceptive clipboard hijacking</span>
+          </div>
+          <input type="checkbox" id="toggleClickFix" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row">
+          <div>
+            <strong>Pre-Launch Download Guard</strong>
+            <span>Catches .pdf.exe &amp; offline threat matches</span>
+          </div>
+          <input type="checkbox" id="toggleDownload" checked />
+          <span class="switch"></span>
+        </label>
+      </div>
+
+      <div class="quick-actions">
+        <button class="btn btn-soft" id="btnRescan">Rescan Page</button>
+        <button class="btn btn-primary" id="btnOpenLab">Open Test Lab</button>
+      </div>
+
+      <button class="trust-site-btn hidden" id="btnTrustSite">Trust this site (skip warnings on campus/local portals)</button>
+
+      <div class="stats-bar">
+        <div><strong id="statInspected">0</strong><span>Inspected</span></div>
+        <div><strong id="statBlocked">0</strong><span>Blocked</span></div>
+        <div><strong id="statRules">0</strong><span>Offline Rules</span></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHECK (Quick URL + File/SHA-256 Prefix Inspector) -->
+    <section class="panel" id="tab-check" role="tabpanel">
+      <div class="card-block">
+        <h3 class="section-label">Verify a Link Before Clicking</h3>
+        <div class="input-row">
+          <input type="text" id="urlInput" placeholder="Paste link (e.g. bit.ly/... or notes.pdf.exe)" />
+          <button class="btn btn-primary" id="btnCheckUrl">Scan</button>
+        </div>
+        <div id="urlResult" class="result-box hidden"></div>
+      </div>
+
+      <div class="card-block">
+        <h3 class="section-label">Check a Filename or Local File (Zero Upload)</h3>
+        <div class="input-row">
+          <input type="text" id="fileNameInput" placeholder="e.g. Assignment_Unit2.pdf.exe" />
+          <button class="btn btn-soft" id="btnCheckName">Check</button>
+        </div>
+        <label class="file-drop" for="localFileInput">
+          <strong>Select any file to verify magic bytes &amp; SHA-256</strong>
+          <span>Catches renamed .exe files inside .pdf — zero upload</span>
+          <input type="file" id="localFileInput" hidden />
+        </label>
+        <div id="fileResult" class="result-box hidden"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LEARN (Trusted Sources) -->
+    <section class="panel" id="tab-learn" role="tabpanel">
+      <p class="intro-text">Skip risky mirrors and fake PDF portals. Open verified, free academic sources directly:</p>
+      <div id="trustedList" class="trusted-list"></div>
+    </section>
+
+    <!-- TAB 4: MORE (Warnings, Offline List Import, Opt-in Deep Scan) -->
+    <section class="panel" id="tab-more" role="tabpanel">
+      <div class="card-block">
+        <div class="block-head">
+          <h3 class="section-label">Recent Flagged Downloads</h3>
+          <button class="link-btn" id="btnClearHistory">Clear</button>
+        </div>
+        <div id="warningsList" class="warnings-list">
+          <p class="empty-note">No risky downloads flagged yet.</p>
+        </div>
+      </div>
+
+      <div class="card-block">
+        <h3 class="section-label">Offline URLhaus Threat List</h3>
+        <p class="small-note" id="threatMeta">Bundled offline list loaded (₹0 server cost).</p>
+        <label class="toggle-row compact">
+          <div>
+            <strong>Use Offline Threat Lists (Layer 3)</strong>
+            <span>Blocks known bad domains locally</span>
+          </div>
+          <input type="checkbox" id="toggleOfflineList" checked />
+          <span class="switch"></span>
+        </label>
+        <div class="list-actions">
+          <label class="btn btn-soft file-btn">
+            Import JSON / CSV
+            <input type="file" id="importListInput" accept=".json,.csv,.txt" hidden />
+          </label>
+          <button class="btn btn-outline" id="btnClearCustomList">Reset Imported</button>
+        </div>
+        <div id="importFeedback" class="small-note"></div>
+      </div>
+
+      <div class="card-block">
+        <h3 class="section-label">Trusted Sites Allowlist</h3>
+        <p class="small-note">Add college portals or local lab servers here to avoid noisy warnings.</p>
+        <div id="allowlistBox" class="allowlist-box">
+          <p class="empty-note">No custom trusted sites yet.</p>
+        </div>
+      </div>
+
+      <div class="card-block">
+        <h3 class="section-label">Opt-In Deep Scan (Hash Prefix Only)</h3>
+        <label class="toggle-row compact">
+          <div>
+            <strong>Enable k-Anonymity Deep Scan</strong>
+            <span>Default OFF. Shares only 5-char SHA-256 prefix.</span>
+          </div>
+          <input type="checkbox" id="toggleDeepScan" />
+          <span class="switch"></span>
+        </label>
+        <input type="url" id="deepScanEndpoint" class="endpoint-input hidden" placeholder="Optional HTTPS prefix endpoint (leave blank for offline demo)" />
+      </div>
+    </section>
+  </main>
+
+  <script src="../core/analyzer.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

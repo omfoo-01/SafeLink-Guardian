@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeLink Guardian v2 — Safe Interactive Test Lab</title>
+  <link rel="stylesheet" href="../src/shared/theme.css" />
+  <link rel="stylesheet" href="test-lab.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="hero">
+      <div class="brand">
+        <img src="../icons/icon-48.png" alt="SafeLink Guardian" width="40" height="40" />
+        <div>
+          <h1>SafeLink Guardian v2 — Interactive Test Lab</h1>
+          <p>Safely test all 3 defense layers locally with zero real malware and zero internet required.</p>
+        </div>
+      </div>
+      <span class="badge badge-offline">100% Safe Offline Sandbox</span>
+    </header>
+
+    <div class="note-banner">
+      <strong>How to demo in 30 seconds:</strong> Click any scenario below. Every check runs through the real <code>SafeLinkAnalyzer</code> engine and background service worker — using harmless RFC 2606 <code>.example</code> / <code>.invalid</code> demo addresses so your device stays completely safe.
+    </div>
+
+    <div class="grid">
+      <!-- Scenario 1: Disguised Double Extension -->
+      <article class="card">
+        <span class="badge-layer">Layer 1 · Pre-Launch Download</span>
+        <h2>1. Disguised <code>.pdf.exe</code> Study Notes</h2>
+        <p>Simulates a student clicking "DBMS Unit 3 Notes.pdf" that silently delivers <code>DBMS_Unit3_Notes.pdf.exe</code> with an executable MIME type.</p>
+        <div class="btn-row">
+          <button class="btn btn-danger" id="testDoubleExt">Trigger Pre-Launch Warning</button>
+        </div>
+      </article>
+
+      <!-- Scenario 2: Anti-ClickFix Fake CAPTCHA -->
+      <article class="card">
+        <span class="badge-layer">Layer 2 · Anti-ClickFix Guard</span>
+        <h2>2. Fake CAPTCHA Clipboard Hijack</h2>
+        <p>Simulates a deceptive "Verify you are human: press Win+R, Ctrl+V, Enter" prompt trying to place an obfuscated command into your clipboard.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="testClickFix">Simulate ClickFix Detection</button>
+        </div>
+      </article>
+
+      <!-- Scenario 3: Offline URLhaus Threat List -->
+      <article class="card">
+        <span class="badge-layer">Layer 3 · Offline Threat List</span>
+        <h2>3. Bundled URLhaus Domain Match</h2>
+        <p>Checks <code>https://free-pdf-crack.example/download/fake-pdf-installer</code> against the bundled offline threat list without making any API call.</p>
+        <div class="btn-row">
+          <button class="btn btn-teal" id="testUrlhaus">Check Offline Match</button>
+        </div>
+      </article>
+
+      <!-- Scenario 4: Typosquatting & Homoglyph -->
+      <article class="card">
+        <span class="badge-layer">Layer 1 · URL Check</span>
+        <h2>4. Academic Typosquatting Lookalike</h2>
+        <p>Tests <code>https://npte1-ac-in.free-notes.xyz/login</code> and <code>https://g00gle.com/drive</code> against our protected student domain list.</p>
+        <div class="btn-row">
+          <button class="btn btn-soft" id="testTyposquat">Run Typosquat Check</button>
+        </div>
+      </article>
+
+      <!-- Scenario 5: Shortened Link -->
+      <article class="card">
+        <span class="badge-layer">Layer 1 · URL Check</span>
+        <h2>5. Shortened WhatsApp Group Link</h2>
+        <p>Inspects a concealed link like <code>https://bit.ly/free-lab-manual-pdf</code> commonly forwarded in student chat groups.</p>
+        <div class="btn-row">
+          <button class="btn btn-soft" id="testShortener">Inspect Shortener</button>
+        </div>
+      </article>
+
+      <!-- Scenario 6: Hidden Overlay & RTLO -->
+      <article class="card">
+        <span class="badge-layer">Layer 1 · DOM &amp; Unicode Spoof</span>
+        <h2>6. RTL Override Spoofed Filename</h2>
+        <p>Tests an invisible Unicode <code>\u202E</code> character trick that disguises <code>report_fdp.exe</code> visually in file viewers.</p>
+        <div class="btn-row">
+          <button class="btn btn-soft" id="testRtlo">Inspect Unicode Spoof</button>
+        </div>
+      </article>
+
+      <!-- Scenario 7: Magic-Byte Header Spoof -->
+      <article class="card">
+        <span class="badge-layer">Layer 1 · On-Device Magic Bytes</span>
+        <h2>7. Renamed <code>.exe</code> Hidden as <code>.pdf</code></h2>
+        <p>Checks the real binary header bytes (<code>4D 5A</code> / <code>MZ</code>) of an in-memory buffer named <code>Lecture_Notes.pdf</code> — catches single-extension disguises offline.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="testMagicByte">Inspect Binary Header</button>
+        </div>
+      </article>
+    </div>
+
+    <section class="output-panel hidden" id="outputPanel">
+      <div class="output-head">
+        <h3 id="outputTitle">Live Analysis Output</h3>
+        <span class="badge" id="outputBadge">Ready</span>
+      </div>
+      <div id="outputBody"></div>
+    </section>
+
+    <section class="live-check-card">
+      <h3>Try Your Own Link or ClickFix Text</h3>
+      <div class="custom-grid">
+        <div>
+          <label for="customUrl">URL or filename</label>
+          <div class="inline-row">
+            <input id="customUrl" type="text" placeholder="http://exam-paper-leak.test/paper.pdf.scr" />
+            <button class="btn btn-primary" id="btnRunCustomUrl">Analyze</button>
+          </div>
+        </div>
+        <div>
+          <label for="customText">Sample page / clipboard prompt text</label>
+          <div class="inline-row">
+            <input id="customText" type="text" placeholder="Verify you are human: press Win+R then Ctrl+V" />
+            <button class="btn btn-teal" id="btnRunCustomText">Test ClickFix</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      SafeLink Guardian v2 · Zero server cost · Zero browsing history collected · AISSMS IOIT Student Project
+    </footer>
+  </div>
+
+  <script src="../src/core/analyzer.js"></script>
+  <script src="test-lab.js"></script>
+</body>
+</html>

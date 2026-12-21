@@ -1,0 +1,84 @@
+{
+  "schema": "safelink-offline-threat-list/v2",
+  "listName": "Bundled Offline URLhaus-Compatible Threat List",
+  "updatedAt": "2026-12-21T00:00:00Z",
+  "offlineOnly": true,
+  "description": "Zero-knowledge bundled offline threat list using RFC 2606 / reserved test domains for safe demonstration. Import any official URLhaus JSON or CSV export in Settings to expand offline coverage with zero server calls.",
+  "maliciousDomains": [
+    {
+      "domain": "free-pdf-crack.example",
+      "category": "disguised-malware",
+      "source": "URLhaus Demo Feed",
+      "note": "Known deceptive study-PDF mirror serving executables (safe demo domain)."
+    },
+    {
+      "domain": "instant-notes-download.example",
+      "category": "fake-download-portal",
+      "source": "URLhaus Demo Feed",
+      "note": "Fake download button farm redirecting to malicious payloads (safe demo domain)."
+    },
+    {
+      "domain": "verify-human-captcha.invalid",
+      "category": "clickfix-lure",
+      "source": "URLhaus Demo Feed",
+      "note": "Deceptive fake CAPTCHA page pushing clipboard PowerShell commands (safe demo domain)."
+    },
+    {
+      "domain": "exam-paper-leak.test",
+      "category": "phishing-malware",
+      "source": "URLhaus Demo Feed",
+      "note": "Malicious link frequently shared in student chat groups (safe demo domain)."
+    },
+    {
+      "domain": "free-lab-software.invalid",
+      "category": "trojan-installer",
+      "source": "URLhaus Demo Feed",
+      "note": "Tampered lab software installer distribution host (safe demo domain)."
+    }
+  ],
+  "maliciousUrlPatterns": [
+    {
+      "pattern": "/download/fake-pdf-installer",
+      "category": "disguised-download",
+      "source": "URLhaus Demo Feed"
+    },
+    {
+      "pattern": "captcha-verify-winr",
+      "category": "clickfix-lure",
+      "source": "URLhaus Demo Feed"
+    },
+    {
+      "pattern": "/redirect/urgent-notes?payload=",
+      "category": "malicious-redirect",
+      "source": "URLhaus Demo Feed"
+    }
+  ],
+  "suspiciousTlds": [
+    ".zip",
+    ".mov",
+    ".tk",
+    ".ml",
+    ".ga",
+    ".cf",
+    ".gq",
+    ".top",
+    ".xyz",
+    ".click",
+    ".rest",
+    ".cam",
+    ".loan",
+    ".work"
+  ],
+  "knownBadHashPrefixes": [
+    {
+      "prefix": "a1b2c",
+      "label": "Demo signature prefix (SafeLink Test Lab sample)",
+      "source": "Offline k-Anonymity Demo Feed"
+    },
+    {
+      "prefix": "2c8d3",
+      "label": "Demo ClickFix script payload prefix",
+      "source": "Offline k-Anonymity Demo Feed"
+    }
+  ]
+}

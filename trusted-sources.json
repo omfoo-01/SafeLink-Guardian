@@ -1,0 +1,101 @@
+{
+  "trustedSources": [
+    {
+      "name": "NPTEL",
+      "url": "https://nptel.ac.in/",
+      "category": "Engineering Courses & Notes",
+      "description": "Free video lectures and official PDF transcripts by IITs & IISc.",
+      "searchUrl": "https://nptel.ac.in/courses"
+    },
+    {
+      "name": "SWAYAM",
+      "url": "https://swayam.gov.in/",
+      "category": "Government Open Learning",
+      "description": "Ministry of Education platform for verified university courses and assignments.",
+      "searchUrl": "https://swayam.gov.in/explorer"
+    },
+    {
+      "name": "OpenStax",
+      "url": "https://openstax.org/",
+      "category": "Free Textbooks",
+      "description": "Peer-reviewed, openly licensed textbooks in PDF and web formats.",
+      "searchUrl": "https://openstax.org/subjects"
+    },
+    {
+      "name": "NDLI (National Digital Library)",
+      "url": "https://ndl.iitkgp.ac.in/",
+      "category": "Student Research & Books",
+      "description": "Official IIT Kharagpur digital library aggregating free academic resources.",
+      "searchUrl": "https://ndl.iitkgp.ac.in/"
+    },
+    {
+      "name": "MIT OpenCourseWare",
+      "url": "https://ocw.mit.edu/",
+      "category": "Lecture Notes & Labs",
+      "description": "Openly licensed syllabi, lecture notes, problem sets, and lab guides.",
+      "searchUrl": "https://ocw.mit.edu/search/"
+    },
+    {
+      "name": "arXiv",
+      "url": "https://arxiv.org/",
+      "category": "Research Papers",
+      "description": "Trusted open-access archive for CS, AI, mathematics, and physics papers.",
+      "searchUrl": "https://arxiv.org/"
+    }
+  ],
+  "protectedDomains": [
+    "nptel.ac.in",
+    "swayam.gov.in",
+    "openstax.org",
+    "ndl.iitkgp.ac.in",
+    "ocw.mit.edu",
+    "arxiv.org",
+    "github.com",
+    "google.com",
+    "drive.google.com",
+    "docs.google.com",
+    "microsoft.com",
+    "office.com",
+    "adobe.com",
+    "coursera.org",
+    "edx.org",
+    "udemy.com",
+    "khanacademy.org",
+    "stackoverflow.com",
+    "wikipedia.org",
+    "youtube.com",
+    "dropbox.com",
+    "python.org",
+    "nodejs.org",
+    "oracle.com",
+    "zoom.us",
+    "canva.com",
+    "overleaf.com",
+    "kaggle.com",
+    "leetcode.com",
+    "geeksforgeeks.org"
+  ],
+  "shortenerDomains": [
+    "bit.ly",
+    "tinyurl.com",
+    "t.co",
+    "goo.gl",
+    "rb.gy",
+    "cutt.ly",
+    "is.gd",
+    "shorturl.at",
+    "ow.ly",
+    "buff.ly",
+    "tiny.cc",
+    "v.gd",
+    "rebrand.ly",
+    "short.io",
+    "adf.ly",
+    "bit.do",
+    "s.id",
+    "bl.ink",
+    "lnkd.in",
+    "soo.gd",
+    "clk.sh"
+  ]
+}
