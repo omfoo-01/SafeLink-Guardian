@@ -266,6 +266,41 @@
     }
   });
 
+  async function showFormSummary() {
+    await refreshContext();
+    const result = await sendPage({ type: 'QA_INSPECT_FORMS' });
+    renderSummary($('formSummary'), [
+      [result.forms || 0, 'Forms'],
+      [result.fields || 0, 'Eligible fields'],
+      [Object.keys(result.types || {}).length, 'Field types']
+    ]);
+    $('formFieldResults').replaceChildren();
+    (result.fieldLabels || []).forEach(field => {
+      const row = document.createElement('div');
+      row.className = 'data-row';
+      row.textContent = field.label + ' · ' + field.type + (field.required ? ' · required' : '');
+      $('formFieldResults').append(row);
+    });
+  }
+  $('inspectForms').addEventListener('click', () => {
+    showFormSummary().catch(error => setStatus('formStatus', error.message, 'error'));
+  });
+  $('fillTestData').addEventListener('click', async () => {
+    if (!confirm('Fill visible, non-sensitive form fields with synthetic test data? The form will NOT be submitted.')) return;
+    try {
+      await refreshContext();
+      const result = await sendPage({
+        type: 'QA_FILL_TEST_DATA',
+        profile: $('formProfile').value
+      });
+      setStatus('formStatus', result.updated + ' fields filled with synthetic ' + result.profile +
+        ' data. No form was submitted. Review values before using the page.', 'success');
+      await showFormSummary();
+    } catch (error) {
+      setStatus('formStatus', error.message, 'error');
+    }
+  });
+
   $('overlayFile').addEventListener('change', async event => {
     const file = event.target.files?.[0];
     if (!file) return;
