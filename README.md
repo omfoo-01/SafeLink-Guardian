@@ -1,7 +1,7 @@
 # SafeLink Guardian v2 — Browser Extension (Manifest V3)
 
 > **Browse Smart. Verify First.**  
-> A zero-knowledge, offline-first pre-download threat analyzer built for students, home users, and college computer labs.
+> A local-first, offline-first pre-download threat analyzer built for students, home users, and college computer labs.
 
 ## Install in 3 Easy Steps (Zero Build Tools, Zero Setup)
 
@@ -16,7 +16,7 @@ Pin **SafeLink Guardian v2** to your toolbar and you are protected immediately �
 
 1. Click the **SafeLink Guardian v2** toolbar icon.
 2. Click **Open Test Lab**.
-3. Try any of the 6 safe offline scenarios (no real malware, using RFC 2606 `.example` / `.invalid` domains):
+3. Try any of the 7 safe offline scenarios (no real malware, using RFC 2606 `.example` / `.invalid` domains):
    - **Disguised `.pdf.exe` Download** — triggers the real pre-launch Warning Page with risk breakdown, *Go Back & Remove Safely*, *Find a Trusted Copy*, and *Proceed Anyway*.
    - **Fake CAPTCHA / Anti-ClickFix Guard** — catches `Win+R` / `Ctrl+V` PowerShell clipboard hijack prompts.
    - **Offline URLhaus Match** — blocks known malicious hosts locally from `data/threat-lists.json`.
@@ -76,3 +76,7 @@ safelink-guardian-v2/
 ├── scripts/generate-icons.ps1    # Reproducible icon generator
 └── tests/analyzer.test.js        # Unit tests (optional: node --test tests/analyzer.test.js)
 ```
+
+## License
+
+MIT — see `LICENSE`.

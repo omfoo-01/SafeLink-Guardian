@@ -3,7 +3,7 @@
   "name": "SafeLink Guardian v2",
   "short_name": "SafeLink v2",
   "version": "2.0.0",
-  "description": "Browse Smart. Verify First. Zero-knowledge, offline-first pre-download threat analyzer, Anti-ClickFix guard, and deceptive link detector built for students.",
+  "description": "Browse Smart. Verify First. Local-first, offline-first pre-download threat analyzer, Anti-ClickFix guard, and deceptive link detector built for students.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
