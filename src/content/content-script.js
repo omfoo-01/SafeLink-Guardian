@@ -11,7 +11,8 @@
     settings: { urlDomShield: true, antiClickFixGuard: true, offlineListGuard: true },
     threatList: null,
     trustedData: null,
-    allowlist: []
+    allowlist: [],
+    hiddenSelectors: []
   };
 
   let domainIndex = new Map();
@@ -41,8 +42,10 @@
               settings: res.settings || config.settings,
               threatList: res.threatList || null,
               trustedData: res.trustedData || null,
-              allowlist: Array.isArray(res.allowlist) ? res.allowlist : []
+              allowlist: Array.isArray(res.allowlist) ? res.allowlist : [],
+              hiddenSelectors: Array.isArray(res.hiddenSelectors) ? res.hiddenSelectors : []
             };
+            applyHiddenSelectors();
             domainIndex = SafeLinkAnalyzer.buildDomainIndex(config.threatList && config.threatList.maliciousDomains);
           }
           resolve();
@@ -51,6 +54,125 @@
         resolve();
       }
     });
+  }
+
+
+  let hiddenStyleElement = null;
+  let annoyanceStyleElement = null;
+  let elementPickerActive = false;
+  let pickerPreviousOutline = '';
+
+  function applyHiddenSelectors() {
+    if (!document.documentElement) return;
+    if (hiddenStyleElement) hiddenStyleElement.remove();
+    hiddenStyleElement = document.createElement('style');
+    hiddenStyleElement.id = 'safelink-user-element-rules';
+    const selectors = (config.hiddenSelectors || []).filter(s => typeof s === 'string' && s.length <= 500);
+    hiddenStyleElement.textContent = selectors.map(s => s + ' { display:none !important; visibility:hidden !important; }').join('\n');
+    (document.head || document.documentElement).appendChild(hiddenStyleElement);
+    applyAnnoyanceFilter();
+  }
+
+  function applyAnnoyanceFilter() {
+    if (annoyanceStyleElement) annoyanceStyleElement.remove();
+    annoyanceStyleElement = null;
+    if (!config.settings || !config.settings.annoyanceFilterEnabled) return;
+    annoyanceStyleElement = document.createElement('style');
+    annoyanceStyleElement.id = 'safelink-annoyance-filter';
+    annoyanceStyleElement.textContent = [
+      '#cookie-banner',
+      '#cookie-consent',
+      '#cookie-consent-banner',
+      '.cookie-banner',
+      '.cookie-consent-banner',
+      '[id*="cookie-consent" i]',
+      '[class*="cookie-consent" i]',
+      '[id*="ad-banner" i]',
+      '[class*="ad-banner" i]',
+      '[aria-label="advertisement" i]'
+    ].join(',') + ' { display:none !important; }';
+    (document.head || document.documentElement).appendChild(annoyanceStyleElement);
+  }
+
+  function makeElementSelector(element) {
+    if (!element || element === document.body || element === document.documentElement) return '';
+    if (element.id && window.CSS && CSS.escape) return '#' + CSS.escape(element.id);
+    const parts = [];
+    let node = element;
+    while (node && node.nodeType === 1 && node !== document.body && parts.length < 5) {
+      let part = node.tagName.toLowerCase();
+      const classes = Array.from(node.classList || []).filter(c => /^[a-zA-Z_-][\\w-]{0,40}$/.test(c)).slice(0, 2);
+      if (classes.length && window.CSS && CSS.escape) part += '.' + classes.map(CSS.escape).join('.');
+      const parent = node.parentElement;
+      if (parent) {
+        const sameTag = Array.from(parent.children).filter(child => child.tagName === node.tagName);
+        if (sameTag.length > 1) part += ':nth-of-type(' + (sameTag.indexOf(node) + 1) + ')';
+      }
+      parts.unshift(part);
+      node = node.parentElement;
+    }
+    return parts.join(' > ').slice(0, 500);
+  }
+
+  function stopElementPicker() {
+    if (!elementPickerActive) return;
+    elementPickerActive = false;
+    document.removeEventListener('mouseover', pickerMouseOver, true);
+    document.removeEventListener('click', pickerClick, true);
+    document.removeEventListener('keydown', pickerKeyDown, true);
+    if (window.__safelinkPickerTarget) {
+      window.__safelinkPickerTarget.style.outline = pickerPreviousOutline;
+      delete window.__safelinkPickerTarget;
+    }
+    document.documentElement.style.cursor = '';
+  }
+
+  function pickerMouseOver(event) {
+    if (!elementPickerActive) return;
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('[data-safelink-picker-ui]')) return;
+    if (window.__safelinkPickerTarget) window.__safelinkPickerTarget.style.outline = pickerPreviousOutline;
+    window.__safelinkPickerTarget = target;
+    pickerPreviousOutline = target.style.outline;
+    target.style.outline = '3px solid #0ea5e9';
+  }
+
+  function pickerClick(event) {
+    if (!elementPickerActive) return;
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('[data-safelink-picker-ui]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+    const selector = makeElementSelector(target);
+    stopElementPicker();
+    if (!selector) return;
+    chrome.runtime.sendMessage({ type: 'SAVE_HIDDEN_ELEMENT', selector }, response => {
+      if (chrome.runtime.lastError || !response || !response.ok) return;
+      config.hiddenSelectors = Array.from(new Set([...(config.hiddenSelectors || []), selector])).slice(-50);
+      applyHiddenSelectors();
+    });
+  }
+
+  function pickerKeyDown(event) {
+    if (event.key === 'Escape') stopElementPicker();
+  }
+
+  function startElementPicker() {
+    if (elementPickerActive) return { ok: true };
+    elementPickerActive = true;
+    document.documentElement.style.cursor = 'crosshair';
+    document.addEventListener('mouseover', pickerMouseOver, true);
+    document.addEventListener('click', pickerClick, true);
+    document.addEventListener('keydown', pickerKeyDown, true);
+    return { ok: true };
+  }
+
+  function clearElementRulesOnPage() {
+    config.hiddenSelectors = [];
+    if (hiddenStyleElement) hiddenStyleElement.remove();
+    hiddenStyleElement = null;
+    return { ok: true };
   }
 
   function hasDangerousExtInTextOrHref(href, label) {
@@ -956,6 +1078,14 @@
   // Respond to popup manual rescan / allowlist update request
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (!msg || !msg.type) return false;
+    if (msg.type === 'PICK_ELEMENT') {
+      sendResponse(startElementPicker());
+      return false;
+    }
+    if (msg.type === 'CLEAR_HIDDEN_ELEMENTS') {
+      sendResponse(clearElementRulesOnPage());
+      return false;
+    }
     if (msg.type === 'RESCAN_PAGE') {
       bannerDismissed = false;
       loadConfig().then(() => {
