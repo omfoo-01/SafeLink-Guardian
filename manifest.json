@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "SafeLink Guardian v2",
   "short_name": "SafeLink v2",
-  "version": "2.1.0",
-  "description": "Free local-first browser security and QA toolkit with accessibility, bug capture, responsive testing, visual overlay, API utilities, and privacy checks.",
+  "version": "2.2.0",
+  "description": "Free local-first browser security, ad and tracker blocking, privacy controls, and QA toolkit.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -28,7 +28,8 @@
     "tabs",
     "notifications",
     "contextMenus",
-    "privacy"
+    "privacy",
+    "declarativeNetRequest"
   ],
   "content_scripts": [
     {
@@ -78,5 +79,14 @@
   "optional_permissions": [
     "cookies",
     "browsingData"
-  ]
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "safelink_ads_trackers",
+        "enabled": true,
+        "path": "rules/adblock-rules.json"
+      }
+    ]
+  }
 }
