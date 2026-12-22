@@ -667,6 +667,130 @@
     return { ok: true, elementsChecked: document.querySelectorAll('*').length, issues };
   }
 
+  function inspectForms() {
+    const fields = Array.from(document.querySelectorAll('input,select,textarea'))
+      .filter(el => {
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+          !el.disabled && !el.readOnly && !['hidden','password','file','submit','button','reset','image'].includes(String(el.type || '').toLowerCase());
+      });
+    return {
+      ok: true,
+      forms: document.forms.length,
+      fields: fields.length,
+      types: fields.reduce((acc, field) => {
+        const type = field.tagName.toLowerCase() === 'select' ? 'select' :
+          (field.tagName.toLowerCase() === 'textarea' ? 'textarea' : (field.type || 'text'));
+        acc[type] = (acc[type] || 0) + 1;
+        return acc;
+      }, {}),
+      fieldLabels: fields.map(field => ({
+        label: getAccessibleName(field) || field.name || field.id || field.type || field.tagName.toLowerCase(),
+        type: field.tagName.toLowerCase() === 'select' ? 'select' :
+          (field.tagName.toLowerCase() === 'textarea' ? 'textarea' : (field.type || 'text')),
+        required: Boolean(field.required)
+      })).slice(0, 100)
+    };
+  }
+
+  function fillSyntheticFormData(profile) {
+    const edge = profile === 'edge';
+    const fields = Array.from(document.querySelectorAll('input,select,textarea')).filter(el => {
+      const type = String(el.type || '').toLowerCase();
+      const style = getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden' &&
+        !el.disabled && !el.readOnly &&
+        !['hidden','password','file','submit','button','reset','image'].includes(type) &&
+        !/^(cc-|credit-card|cardnumber|cvc|cvv|iban|accountnumber)/i.test(String(el.autocomplete || el.name || ''));
+    });
+    const radioGroups = new Set();
+    const changes = [];
+    let skipped = 0;
+
+    function setValue(el, value) {
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype :
+        (el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype);
+      const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (descriptor && descriptor.set) descriptor.set.call(el, value);
+      else el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    fields.forEach(el => {
+      const type = String(el.type || 'text').toLowerCase();
+      const tag = el.tagName.toLowerCase();
+      const name = String(el.name || el.id || getAccessibleName(el)).toLowerCase();
+      let value = '';
+      if (type === 'checkbox') {
+        el.checked = edge ? !el.required && false : (el.required ? true : false);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        changes.push({ label: getAccessibleName(el) || name || 'checkbox', value: String(el.checked) });
+        return;
+      }
+      if (type === 'radio') {
+        if (radioGroups.has(el.name || '__unnamed_radio')) return;
+        radioGroups.add(el.name || '__unnamed_radio');
+        if (!edge) {
+          el.checked = true;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          changes.push({ label: getAccessibleName(el) || name || 'radio group', value: el.value || 'selected' });
+        }
+        return;
+      }
+      if (tag === 'select') {
+        const options = Array.from(el.options).filter(option => !option.disabled && option.value !== '');
+        if (options.length) value = edge ? '' : options[0].value;
+      } else if (edge && el.required) {
+        value = '';
+      } else if (edge && type === 'email') {
+        value = 'not-an-email';
+      } else if (edge && type === 'url') {
+        value = 'not-a-url';
+      } else if (edge && type === 'number') {
+        value = el.min !== '' ? String(Number(el.min) - 1) : '999999999';
+      } else if (type === 'email') {
+        value = 'qa.user@example.test';
+      } else if (type === 'tel') {
+        value = '2025550147';
+      } else if (type === 'url') {
+        value = 'https://example.test/sample';
+      } else if (type === 'number' || type === 'range') {
+        const min = el.min !== '' ? Number(el.min) : 1;
+        const max = el.max !== '' ? Number(el.max) : Math.max(min, 10);
+        value = String(Math.min(max, Math.max(min, 5)));
+      } else if (type === 'date') {
+        value = '2000-01-01';
+      } else if (type === 'month') {
+        value = '2000-01';
+      } else if (type === 'time') {
+        value = '12:00';
+      } else if (type === 'color') {
+        value = '#336699';
+      } else if (type === 'search') {
+        value = 'sample search';
+      } else if (/first.?name/.test(name)) {
+        value = 'Alex';
+      } else if (/last.?name|surname/.test(name)) {
+        value = 'Tester';
+      } else if (/name/.test(name)) {
+        value = 'Alex QA Tester';
+      } else if (tag === 'textarea') {
+        value = edge ? 'x'.repeat(Math.min(200, Math.max(30, el.maxLength > 0 ? el.maxLength + 1 : 200))) : 'Sample QA test message';
+      } else {
+        value = edge ? 'x'.repeat(Math.min(200, Math.max(30, el.maxLength > 0 ? el.maxLength + 1 : 200))) : 'Sample QA data';
+      }
+      if (!value && !edge && el.required) {
+        skipped += 1;
+        return;
+      }
+      setValue(el, value);
+      changes.push({ label: getAccessibleName(el) || el.name || el.id || type, value: String(value).slice(0, 100) });
+    });
+    return { ok: true, updated: changes.length, skipped, changes, profile: edge ? 'edge' : 'valid' };
+  }
+
   function generateSmokeChecklist() {
     const cases = [];
     const forms = Array.from(document.forms);
@@ -840,6 +964,14 @@
     if (msg.type === 'QA_LINK_AUDIT') {
       runLinkAudit().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
       return true;
+    }
+    if (msg.type === 'QA_INSPECT_FORMS') {
+      sendResponse(inspectForms());
+      return false;
+    }
+    if (msg.type === 'QA_FILL_TEST_DATA') {
+      sendResponse(fillSyntheticFormData(msg.profile));
+      return false;
     }
     if (msg.type === 'QA_SCAN_ACCESSIBILITY') {
       sendResponse(runAccessibilityScan());
