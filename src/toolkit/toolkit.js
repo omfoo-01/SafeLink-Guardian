@@ -61,6 +61,19 @@
 
   $('refreshContext').addEventListener('click', () => refreshContext());
 
+  function redactSensitiveUrl(value) {
+    try {
+      const url = new URL(value);
+      const sensitive = /(token|secret|password|passwd|auth|session|signature|api[_-]?key|access[_-]?key|client[_-]?secret|jwt|code)/i;
+      for (const key of Array.from(url.searchParams.keys())) {
+        if (sensitive.test(key)) url.searchParams.set(key, '[REDACTED]');
+      }
+      return url.href;
+    } catch (_) {
+      return String(value || '').slice(0, 2000);
+    }
+  }
+
   function downloadText(filename, text, mime) {
     const blob = new Blob([text], { type: mime || 'text/plain' });
     const url = URL.createObjectURL(blob);
@@ -98,6 +111,7 @@
       } catch (error) {
         pageSnapshot = { unavailable: error.message };
       }
+      if (pageSnapshot.page && pageSnapshot.page.url) pageSnapshot.page.url = redactSensitiveUrl(pageSnapshot.page.url);
       const diagnostics = includeDiagnostics ? pageSnapshot : {};
       const report = {
         product: 'SafeLink Guardian Testing Toolkit',
@@ -105,7 +119,7 @@
         capturedAt: new Date().toISOString(),
         description: $('bugDescription').value.trim(),
         page: {
-          url: capture.url,
+          url: redactSensitiveUrl(capture.url),
           title: capture.title,
           browserUserAgent: navigator.userAgent,
           language: navigator.language,
