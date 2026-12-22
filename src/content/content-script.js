@@ -101,7 +101,7 @@
     let node = element;
     while (node && node.nodeType === 1 && node !== document.body && parts.length < 5) {
       let part = node.tagName.toLowerCase();
-      const classes = Array.from(node.classList || []).filter(c => /^[a-zA-Z_-][\\w-]{0,40}$/.test(c)).slice(0, 2);
+      const classes = Array.from(node.classList || []).filter(c => /^[a-zA-Z_-][\w-]{0,40}$/.test(c)).slice(0, 2);
       if (classes.length && window.CSS && CSS.escape) part += '.' + classes.map(CSS.escape).join('.');
       const parent = node.parentElement;
       if (parent) {
