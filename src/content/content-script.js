@@ -694,7 +694,7 @@
       visualOverlayHost = document.createElement('div');
       visualOverlayHost.setAttribute('data-safelink-visual-overlay', 'true');
       (document.documentElement || document.body).appendChild(visualOverlayHost);
-      visualOverlayHost.attachShadow({ mode: 'closed' });
+      visualOverlayShadow = visualOverlayHost.attachShadow({ mode: 'closed' });
     }
     const shadow = visualOverlayHost.shadowRoot;
     // Closed shadow roots cannot be read from the host; retain a reference separately below.
@@ -757,6 +757,7 @@
           capturedSincePageLoad: true,
           events: qaDiagnostics.slice(-150),
           page: { url: location.href, title: document.title },
+          viewport: { width: window.innerWidth, height: window.innerHeight, devicePixelRatio: window.devicePixelRatio },
           resourceCount: performance.getEntriesByType('resource').length
         }
       });
