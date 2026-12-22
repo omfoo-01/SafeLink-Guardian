@@ -44,6 +44,18 @@ test('Ad and tracker ruleset is declared and enabled by default', () => {
   assert.ok(fs.existsSync(path.join(root, ruleset.path)), 'ad/tracker rules file should exist');
 });
 
+test('Ad and tracker rules use third-party request filtering', () => {
+  const ruleset = manifest.declarative_net_request.rule_resources.find(item => item.id === 'safelink_ads_trackers');
+  const rules = JSON.parse(fs.readFileSync(path.join(root, ruleset.path), 'utf8'));
+  assert.ok(Array.isArray(rules) && rules.length > 0);
+  for (const rule of rules) {
+    assert.equal(rule.action.type, 'block');
+    assert.equal(rule.condition.domainType, 'thirdParty');
+    assert.ok(rule.condition.requestDomains.length > 0);
+    assert.ok(rule.condition.resourceTypes.includes('script'));
+  }
+});
+
 test('Sensitive site permissions are optional, not required at install', () => {
   assert.ok((manifest.optional_permissions || []).includes('cookies'));
   assert.ok((manifest.optional_permissions || []).includes('browsingData'));
