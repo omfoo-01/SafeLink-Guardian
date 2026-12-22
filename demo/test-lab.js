@@ -95,10 +95,12 @@
   document.getElementById('testTyposquat').addEventListener('click', () => {
     const r1 = SafeLinkAnalyzer.analyzeUrl('https://npte1-ac-in.free-notes.xyz/login', { threatList, trustedData });
     const r2 = SafeLinkAnalyzer.analyzeUrl('https://g00gle.com/drive', { threatList, trustedData });
+    const combinedScore = Math.min(100, r1.score + r2.score);
+    const combinedSeverity = SafeLinkAnalyzer.getSeverity(combinedScore);
     const combined = {
-      score: Math.max(r1.score, r2.score),
-      severity: SafeLinkAnalyzer.getSeverity(Math.max(r1.score, r2.score)),
-      severityLabel: SafeLinkAnalyzer.getSeverityLabel(SafeLinkAnalyzer.getSeverity(Math.max(r1.score, r2.score))),
+      score: combinedScore,
+      severity: combinedSeverity,
+      severityLabel: SafeLinkAnalyzer.getSeverityLabel(combinedSeverity),
       reasons: [...r1.reasons, ...r2.reasons]
     };
     showResult('Layer 1 — Academic Typosquatting & Homoglyph Check', combined, 'Checked "npte1-ac-in.free-notes.xyz" and "g00gle.com" against protected domains.');
