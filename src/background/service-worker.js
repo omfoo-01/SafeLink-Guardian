@@ -15,7 +15,8 @@ const DEFAULT_SETTINGS = {
   deepScanOptIn: false,
   deepScanEndpoint: '',
   securityApiEndpoint: '',
-  remoteThreatChecksOptIn: false
+  remoteThreatChecksOptIn: false,
+  adBlockEnabled: true
 };
 
 const DEFAULT_STATS = {
@@ -24,6 +25,51 @@ const DEFAULT_STATS = {
   clickFixBlocked: 0,
   linksChecked: 0
 };
+
+
+const ADBLOCK_RULESET_ID = 'safelink_ads_trackers';
+const SITE_SHIELD_RULE_ID_START = 100000;
+const MAX_SITE_SHIELD_EXCEPTIONS = 1000;
+
+async function syncAdBlockerState() {
+  const dnr = chrome.declarativeNetRequest;
+  if (!dnr) return;
+  const enabled = cachedSettings.adBlockEnabled !== false;
+  try {
+    const active = await dnr.getEnabledRulesets();
+    const isActive = active.includes(ADBLOCK_RULESET_ID);
+    if (enabled !== isActive) {
+      await dnr.updateEnabledRulesets({
+        enableRulesetIds: enabled ? [ADBLOCK_RULESET_ID] : [],
+        disableRulesetIds: enabled ? [] : [ADBLOCK_RULESET_ID]
+      });
+    }
+
+    const existing = await dnr.getDynamicRules();
+    const removeRuleIds = existing
+      .filter(rule => rule.id >= SITE_SHIELD_RULE_ID_START &&
+        rule.id < SITE_SHIELD_RULE_ID_START + MAX_SITE_SHIELD_EXCEPTIONS)
+      .map(rule => rule.id);
+    const addRules = siteShieldExceptions.slice(0, MAX_SITE_SHIELD_EXCEPTIONS).map((host, index) => ({
+      id: SITE_SHIELD_RULE_ID_START + index,
+      priority: 100,
+      action: { type: 'allow' },
+      condition: { initiatorDomains: [host] }
+    }));
+    await dnr.updateDynamicRules({ removeRuleIds, addRules });
+  } catch (error) {
+    console.warn('[SafeLink] Could not synchronize ad/tracker rules:', error);
+  }
+}
+
+function normalizeShieldHost(value) {
+  const raw = String(value || '').trim().toLowerCase();
+  if (!raw || raw.length > 253 || raw.includes('/') || raw.includes(':')) return '';
+  const host = SafeLinkAnalyzer.normalizeHost(raw);
+  if (!host || host === 'localhost' || !host.includes('.')) return '';
+  return host;
+}
+
 
 const MAX_CUSTOM_DOMAINS = 25000;
 const EXTENSION_ORIGIN = chrome.runtime.getURL('');
@@ -35,6 +81,7 @@ let cachedSettings = { ...DEFAULT_SETTINGS };
 let cachedStats = { ...DEFAULT_STATS };
 let customThreatList = { domains: [], patterns: [] };
 let userAllowlist = [];
+let siteShieldExceptions = [];
 let tabReports = {};
 let downloadWarnings = {};
 const allowedDownloadIds = new Set();
@@ -92,7 +139,9 @@ async function ensureInitialized() {
         if (stored.customThreatList) customThreatList = stored.customThreatList;
         if (stored.downloadWarnings) downloadWarnings = stored.downloadWarnings;
         if (Array.isArray(stored.userAllowlist)) userAllowlist = stored.userAllowlist;
+        if (Array.isArray(stored.siteShieldExceptions)) siteShieldExceptions = stored.siteShieldExceptions;
         rebuildDomainIndex();
+        await syncAdBlockerState();
         isInitialized = true;
 
         if (chrome.storage.session) {
@@ -638,6 +687,48 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } catch (error) {
         sendResponse({ ok: false, error: error.message || 'Could not clear HTTP cache.' });
       }
+      return;
+    }
+
+    if (type === 'GET_ADBLOCK_STATE') {
+      const host = normalizeShieldHost(message.host || '');
+      sendResponse({
+        ok: true,
+        enabled: cachedSettings.adBlockEnabled !== false,
+        host,
+        siteShieldEnabled: host ? !siteShieldExceptions.includes(host) : false,
+        exceptionCount: siteShieldExceptions.length,
+        rulesetId: ADBLOCK_RULESET_ID
+      });
+      return;
+    }
+
+    if (type === 'SET_ADBLOCK_ENABLED') {
+      cachedSettings.adBlockEnabled = Boolean(message.enabled);
+      await chrome.storage.local.set({ settings: cachedSettings });
+      await syncAdBlockerState();
+      sendResponse({ ok: true, enabled: cachedSettings.adBlockEnabled });
+      return;
+    }
+
+    if (type === 'SET_SITE_SHIELD') {
+      const host = normalizeShieldHost(message.host || '');
+      if (!host) {
+        sendResponse({ ok: false, error: 'Open a normal website before changing its Shields setting.' });
+        return;
+      }
+      const enabled = Boolean(message.enabled);
+      siteShieldExceptions = siteShieldExceptions.filter(item => item !== host);
+      if (!enabled) {
+        if (siteShieldExceptions.length >= MAX_SITE_SHIELD_EXCEPTIONS) {
+          sendResponse({ ok: false, error: 'The per-site exception limit has been reached.' });
+          return;
+        }
+        siteShieldExceptions.push(host);
+      }
+      await chrome.storage.local.set({ siteShieldExceptions });
+      await syncAdBlockerState();
+      sendResponse({ ok: true, host, siteShieldEnabled: enabled });
       return;
     }
 
