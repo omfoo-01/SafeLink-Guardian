@@ -692,6 +692,66 @@
     return { ok: true, cases: cases.slice(0, 80) };
   }
 
+  async function runLinkAudit() {
+    const anchors = Array.from(document.querySelectorAll('a[href]')).slice(0, 100);
+    const seen = new Set();
+    const entries = [];
+    for (const anchor of anchors) {
+      let url;
+      try { url = new URL(anchor.href, location.href); } catch (_) { continue; }
+      if (!['http:', 'https:'].includes(url.protocol) || seen.has(url.href)) continue;
+      seen.add(url.href);
+      const label = String(anchor.innerText || anchor.getAttribute('aria-label') || anchor.title || '').trim();
+      const rel = (anchor.getAttribute('rel') || '').toLowerCase().split(/\s+/);
+      const entry = {
+        url: url.href,
+        label: label.slice(0, 120),
+        sameOrigin: url.origin === location.origin,
+        structuralIssues: []
+      };
+      if (!label) entry.structuralIssues.push('Link has no visible or ARIA label.');
+      if (anchor.target === '_blank' && !rel.includes('noopener')) {
+        entry.structuralIssues.push('New-tab link does not declare rel=noopener.');
+      }
+      if (url.href === location.href + '#' || url.hash && url.pathname === location.pathname && url.search === location.search && !document.getElementById(decodeURIComponent(url.hash.slice(1)))) {
+        entry.structuralIssues.push('Fragment may not point to an existing element.');
+      }
+      if (url.origin !== location.origin) {
+        entry.status = 'not-checked';
+        entry.note = 'External link: status not checked because cross-origin access is not assumed.';
+        entries.push(entry);
+        continue;
+      }
+      try {
+        const response = await fetch(url.href, {
+          method: 'HEAD',
+          mode: 'same-origin',
+          credentials: 'omit',
+          cache: 'no-store',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(6000)
+        });
+        entry.httpStatus = response.status;
+        entry.status = response.status >= 400 ? 'broken' :
+          (response.status >= 200 && response.status < 400 ? 'reachable' : 'inconclusive');
+        entry.note = response.status === 405 || response.status === 501
+          ? 'Server does not support HEAD requests; check manually.'
+          : 'Checked using a credential-free same-origin HEAD request.';
+      } catch (error) {
+        entry.status = 'inconclusive';
+        entry.note = 'Could not verify with a credential-free HEAD request: ' + String(error.message || error).slice(0, 140);
+      }
+      entries.push(entry);
+    }
+    return {
+      ok: true,
+      total: entries.length,
+      sameOriginChecked: entries.filter(e => e.sameOrigin).length,
+      externalNotChecked: entries.filter(e => !e.sameOrigin).length,
+      entries
+    };
+  }
+
   function setVisualOverlay(dataUrl, opacity) {
     if (typeof dataUrl !== 'string' || !/^data:image\\/(png|jpeg|webp);base64,/i.test(dataUrl) || dataUrl.length > 7 * 1024 * 1024) {
       return { ok: false, error: 'Invalid image data or image exceeds the size limit.' };
@@ -747,6 +807,10 @@
         runFullScan();
         sendResponse({ ok: true, report: lastReport });
       });
+      return true;
+    }
+    if (msg.type === 'QA_LINK_AUDIT') {
+      runLinkAudit().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
       return true;
     }
     if (msg.type === 'QA_SCAN_ACCESSIBILITY') {
