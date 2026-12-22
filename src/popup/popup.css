@@ -554,3 +554,5 @@ body {
   margin-top: 7px;
 }
 
+
+#customAdFiltersInput{width:100%;min-height:84px;resize:vertical;font-family:var(--sl-mono);font-size:11px}
