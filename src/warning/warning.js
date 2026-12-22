@@ -74,7 +74,9 @@
   }
 
   function renderTrustedSources(sources) {
-    const list = Array.isArray(sources) && sources.length ? sources : [
+    const featured = Array.isArray(sources) ? sources.filter((x) => x && x.featured) : [];
+    const shown = featured.length ? featured : sources;
+    const list = Array.isArray(shown) && shown.length ? shown : [
       { name: 'NPTEL', url: 'https://nptel.ac.in/', category: 'Engineering Courses', description: 'Free IIT/IISc courses & official notes.' },
       { name: 'SWAYAM', url: 'https://swayam.gov.in/', category: 'Open Learning', description: 'Government of India verified learning platform.' },
       { name: 'OpenStax', url: 'https://openstax.org/', category: 'Free Textbooks', description: 'Peer-reviewed college textbooks.' }

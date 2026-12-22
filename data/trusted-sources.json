@@ -5,97 +5,505 @@
       "url": "https://nptel.ac.in/",
       "category": "Engineering Courses & Notes",
       "description": "Free video lectures and official PDF transcripts by IITs & IISc.",
-      "searchUrl": "https://nptel.ac.in/courses"
+      "searchUrl": "https://nptel.ac.in/courses",
+      "featured": true
     },
     {
       "name": "SWAYAM",
       "url": "https://swayam.gov.in/",
       "category": "Government Open Learning",
       "description": "Ministry of Education platform for verified university courses and assignments.",
-      "searchUrl": "https://swayam.gov.in/explorer"
+      "searchUrl": "https://swayam.gov.in/explorer",
+      "featured": true
     },
     {
       "name": "OpenStax",
       "url": "https://openstax.org/",
       "category": "Free Textbooks",
       "description": "Peer-reviewed, openly licensed textbooks in PDF and web formats.",
-      "searchUrl": "https://openstax.org/subjects"
+      "searchUrl": "https://openstax.org/subjects",
+      "featured": true
     },
     {
       "name": "NDLI (National Digital Library)",
       "url": "https://ndl.iitkgp.ac.in/",
       "category": "Student Research & Books",
       "description": "Official IIT Kharagpur digital library aggregating free academic resources.",
-      "searchUrl": "https://ndl.iitkgp.ac.in/"
+      "searchUrl": "https://ndl.iitkgp.ac.in/",
+      "featured": true
     },
     {
       "name": "MIT OpenCourseWare",
       "url": "https://ocw.mit.edu/",
       "category": "Lecture Notes & Labs",
       "description": "Openly licensed syllabi, lecture notes, problem sets, and lab guides.",
-      "searchUrl": "https://ocw.mit.edu/search/"
+      "searchUrl": "https://ocw.mit.edu/search/",
+      "featured": true
     },
     {
       "name": "arXiv",
       "url": "https://arxiv.org/",
       "category": "Research Papers",
       "description": "Trusted open-access archive for CS, AI, mathematics, and physics papers.",
-      "searchUrl": "https://arxiv.org/"
+      "searchUrl": "https://arxiv.org/",
+      "featured": true
+    },
+    {
+      "name": "SWAYAM Prabha",
+      "url": "https://swayamprabha.gov.in/",
+      "category": "Government Open Learning",
+      "description": "Free educational TV channels streaming lectures 24x7 (Government of India)."
+    },
+    {
+      "name": "e-PG Pathshala",
+      "url": "https://epgp.inflibnet.ac.in/",
+      "category": "Postgraduate Content",
+      "description": "Free e-content for postgraduate subjects (UGC / INFLIBNET)."
+    },
+    {
+      "name": "Shodhganga",
+      "url": "https://shodhganga.inflibnet.ac.in/",
+      "category": "Research & Theses",
+      "description": "Indian theses and dissertations repository (INFLIBNET)."
+    },
+    {
+      "name": "DIKSHA",
+      "url": "https://diksha.gov.in/",
+      "category": "Government Open Learning",
+      "description": "National digital infrastructure for school and teacher learning content."
+    },
+    {
+      "name": "NCERT",
+      "url": "https://ncert.nic.in/",
+      "category": "Official Textbooks",
+      "description": "Official NCERT textbooks and resources."
+    },
+    {
+      "name": "Spoken Tutorial",
+      "url": "https://spoken-tutorial.org/",
+      "category": "Software Skills",
+      "description": "Free spoken tutorials on open-source software from IIT Bombay."
+    },
+    {
+      "name": "Virtual Labs",
+      "url": "https://www.vlab.co.in/",
+      "category": "Online Labs",
+      "description": "Remote-access labs for engineering and science (MoE, India)."
+    },
+    {
+      "name": "DigiLocker",
+      "url": "https://www.digilocker.gov.in/",
+      "category": "Official Documents",
+      "description": "Government document wallet for certificates and marksheets."
+    },
+    {
+      "name": "National Scholarship Portal",
+      "url": "https://scholarships.gov.in/",
+      "category": "Scholarships",
+      "description": "Official one-stop portal for Indian government scholarships."
+    },
+    {
+      "name": "AICTE",
+      "url": "https://www.aicte-india.org/",
+      "category": "Regulator",
+      "description": "All India Council for Technical Education official site."
+    },
+    {
+      "name": "UGC",
+      "url": "https://www.ugc.gov.in/",
+      "category": "Regulator",
+      "description": "University Grants Commission official site."
+    },
+    {
+      "name": "Khan Academy",
+      "url": "https://www.khanacademy.org/",
+      "category": "Free Courses",
+      "description": "Free lessons in maths, science and computing."
+    },
+    {
+      "name": "Coursera",
+      "url": "https://www.coursera.org/",
+      "category": "Online Courses",
+      "description": "University courses; many can be audited for free."
+    },
+    {
+      "name": "edX",
+      "url": "https://www.edx.org/",
+      "category": "Online Courses",
+      "description": "University courses from MIT, Harvard and others."
+    },
+    {
+      "name": "CS50",
+      "url": "https://cs50.harvard.edu/",
+      "category": "Computer Science",
+      "description": "Harvard's free introduction to computer science."
+    },
+    {
+      "name": "freeCodeCamp",
+      "url": "https://www.freecodecamp.org/",
+      "category": "Coding Practice",
+      "description": "Free coding curriculum and certifications."
+    },
+    {
+      "name": "MDN Web Docs",
+      "url": "https://developer.mozilla.org/",
+      "category": "Documentation",
+      "description": "Trusted web development documentation by Mozilla."
+    },
+    {
+      "name": "Python Docs",
+      "url": "https://docs.python.org/",
+      "category": "Documentation",
+      "description": "Official Python documentation and tutorial."
+    },
+    {
+      "name": "GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/",
+      "category": "Coding Practice",
+      "description": "Computer science articles and practice problems."
+    },
+    {
+      "name": "LibreTexts",
+      "url": "https://libretexts.org/",
+      "category": "Free Textbooks",
+      "description": "Open educational textbooks across STEM subjects."
+    },
+    {
+      "name": "Open Textbook Library",
+      "url": "https://open.umn.edu/opentextbooks/",
+      "category": "Free Textbooks",
+      "description": "Peer-reviewed open textbooks (University of Minnesota)."
+    },
+    {
+      "name": "Project Gutenberg",
+      "url": "https://www.gutenberg.org/",
+      "category": "Free Books",
+      "description": "Public-domain e-books."
+    },
+    {
+      "name": "Internet Archive",
+      "url": "https://archive.org/",
+      "category": "Digital Library",
+      "description": "Public-domain books, papers and media."
+    },
+    {
+      "name": "DOAJ",
+      "url": "https://doaj.org/",
+      "category": "Open Journals",
+      "description": "Directory of open-access peer-reviewed journals."
+    },
+    {
+      "name": "CORE",
+      "url": "https://core.ac.uk/",
+      "category": "Research Papers",
+      "description": "World's largest collection of open-access research papers."
+    },
+    {
+      "name": "Semantic Scholar",
+      "url": "https://www.semanticscholar.org/",
+      "category": "Research Papers",
+      "description": "Free AI-assisted research paper search."
+    },
+    {
+      "name": "Google Scholar",
+      "url": "https://scholar.google.com/",
+      "category": "Research Papers",
+      "description": "Search scholarly articles; look for legal free versions."
+    },
+    {
+      "name": "Python (official)",
+      "url": "https://www.python.org/downloads/",
+      "category": "Official Software",
+      "description": "Official Python installers."
+    },
+    {
+      "name": "Node.js (official)",
+      "url": "https://nodejs.org/en/download",
+      "category": "Official Software",
+      "description": "Official Node.js installers."
+    },
+    {
+      "name": "Git (official)",
+      "url": "https://git-scm.com/downloads",
+      "category": "Official Software",
+      "description": "Official Git downloads."
+    },
+    {
+      "name": "Visual Studio Code",
+      "url": "https://code.visualstudio.com/download",
+      "category": "Official Software",
+      "description": "Official VS Code downloads from Microsoft."
+    },
+    {
+      "name": "OpenJDK (Adoptium)",
+      "url": "https://adoptium.net/",
+      "category": "Official Software",
+      "description": "Free, official-build Java JDK distributions."
+    },
+    {
+      "name": "Android Studio",
+      "url": "https://developer.android.com/studio",
+      "category": "Official Software",
+      "description": "Official Android development tools from Google."
+    },
+    {
+      "name": "7-Zip",
+      "url": "https://www.7-zip.org/",
+      "category": "Official Software",
+      "description": "Official 7-Zip archiver."
+    },
+    {
+      "name": "VLC media player",
+      "url": "https://www.videolan.org/vlc/",
+      "category": "Official Software",
+      "description": "Official VLC downloads."
+    },
+    {
+      "name": "LibreOffice",
+      "url": "https://www.libreoffice.org/download/",
+      "category": "Official Software",
+      "description": "Free office suite - safe alternative to cracked Office."
+    },
+    {
+      "name": "Mozilla Firefox",
+      "url": "https://www.mozilla.org/firefox/",
+      "category": "Official Software",
+      "description": "Official Firefox downloads."
+    },
+    {
+      "name": "Notepad++",
+      "url": "https://notepad-plus-plus.org/downloads/",
+      "category": "Official Software",
+      "description": "Official Notepad++ downloads."
+    },
+    {
+      "name": "GIMP",
+      "url": "https://www.gimp.org/downloads/",
+      "category": "Official Software",
+      "description": "Free image editor - alternative to cracked Photoshop."
+    },
+    {
+      "name": "Blender",
+      "url": "https://www.blender.org/download/",
+      "category": "Official Software",
+      "description": "Free 3D creation suite."
+    },
+    {
+      "name": "Arduino",
+      "url": "https://www.arduino.cc/en/software/",
+      "category": "Official Software",
+      "description": "Official Arduino IDE downloads."
+    },
+    {
+      "name": "Anaconda",
+      "url": "https://www.anaconda.com/download",
+      "category": "Official Software",
+      "description": "Official Python data-science distribution."
+    },
+    {
+      "name": "PostgreSQL",
+      "url": "https://www.postgresql.org/download/",
+      "category": "Official Software",
+      "description": "Official PostgreSQL downloads."
+    },
+    {
+      "name": "MySQL",
+      "url": "https://dev.mysql.com/downloads/",
+      "category": "Official Software",
+      "description": "Official MySQL downloads."
+    },
+    {
+      "name": "Docker",
+      "url": "https://www.docker.com/products/docker-desktop/",
+      "category": "Official Software",
+      "description": "Official Docker Desktop downloads."
+    },
+    {
+      "name": "Ubuntu",
+      "url": "https://ubuntu.com/download",
+      "category": "Official Software",
+      "description": "Official Ubuntu Linux downloads."
     }
   ],
   "protectedDomains": [
-    "nptel.ac.in",
-    "swayam.gov.in",
-    "openstax.org",
-    "ndl.iitkgp.ac.in",
-    "ocw.mit.edu",
+    "7-zip.org",
+    "adobe.com",
+    "adoptium.net",
+    "aicte-india.org",
+    "aissmsioit.org",
+    "amazon.com",
+    "amazon.in",
+    "amd.com",
+    "anaconda.com",
+    "anydesk.com",
+    "apple.com",
+    "archive.org",
+    "arduino.cc",
     "arxiv.org",
+    "blender.org",
+    "canva.com",
+    "code.visualstudio.com",
+    "codechef.com",
+    "codeforces.com",
+    "core.ac.uk",
+    "coursera.org",
+    "cs50.harvard.edu",
+    "dev.mysql.com",
+    "developer.android.com",
+    "developer.mozilla.org",
+    "digilocker.gov.in",
+    "diksha.gov.in",
+    "discord.com",
+    "doaj.org",
+    "docker.com",
+    "docs.google.com",
+    "docs.python.org",
+    "drive.google.com",
+    "dropbox.com",
+    "eclipse.org",
+    "edx.org",
+    "epgp.inflibnet.ac.in",
+    "facebook.com",
+    "flipkart.com",
+    "freecodecamp.org",
+    "geeksforgeeks.org",
+    "gimp.org",
+    "git-scm.com",
     "github.com",
     "google.com",
-    "drive.google.com",
-    "docs.google.com",
-    "microsoft.com",
-    "office.com",
-    "adobe.com",
-    "coursera.org",
-    "edx.org",
-    "udemy.com",
+    "gutenberg.org",
+    "hackerrank.com",
+    "hdfcbank.com",
+    "icicibank.com",
+    "icloud.com",
+    "instagram.com",
+    "intel.com",
+    "irctc.co.in",
+    "java.com",
+    "javatpoint.com",
+    "jetbrains.com",
+    "kaggle.com",
     "khanacademy.org",
+    "leetcode.com",
+    "libreoffice.org",
+    "libretexts.org",
+    "linkedin.com",
+    "live.com",
+    "microsoft.com",
+    "mkcl.org",
+    "mozilla.org",
+    "ncert.nic.in",
+    "ndl.iitkgp.ac.in",
+    "netflix.com",
+    "nodejs.org",
+    "notepad-plus-plus.org",
+    "npmjs.com",
+    "nptel.ac.in",
+    "nvidia.com",
+    "ocw.mit.edu",
+    "office.com",
+    "onedrive.live.com",
+    "onlinesbi.sbi",
+    "open.umn.edu",
+    "openjdk.org",
+    "openstax.org",
+    "oracle.com",
+    "outlook.com",
+    "overleaf.com",
+    "paypal.com",
+    "paytm.com",
+    "phonepe.com",
+    "postgresql.org",
+    "pypi.org",
+    "python.org",
+    "razorpay.com",
+    "reddit.com",
+    "sbi.co.in",
+    "scholar.google.com",
+    "scholarships.gov.in",
+    "semanticscholar.org",
+    "shodhganga.inflibnet.ac.in",
+    "spoken-tutorial.org",
+    "spotify.com",
     "stackoverflow.com",
+    "swayam.gov.in",
+    "swayamprabha.gov.in",
+    "teams.microsoft.com",
+    "teamviewer.com",
+    "telegram.org",
+    "tutorialspoint.com",
+    "twitter.com",
+    "ubuntu.com",
+    "udemy.com",
+    "ugc.gov.in",
+    "unipune.ac.in",
+    "videolan.org",
+    "vlab.co.in",
+    "w3schools.com",
+    "web.telegram.org",
+    "whatsapp.com",
     "wikipedia.org",
     "youtube.com",
-    "dropbox.com",
-    "python.org",
-    "nodejs.org",
-    "oracle.com",
-    "zoom.us",
-    "canva.com",
-    "overleaf.com",
-    "kaggle.com",
-    "leetcode.com",
-    "geeksforgeeks.org"
+    "zoom.us"
   ],
   "shortenerDomains": [
-    "bit.ly",
-    "tinyurl.com",
-    "t.co",
-    "goo.gl",
-    "rb.gy",
-    "cutt.ly",
-    "is.gd",
-    "shorturl.at",
-    "ow.ly",
-    "buff.ly",
-    "tiny.cc",
-    "v.gd",
-    "rebrand.ly",
-    "short.io",
+    "0rz.tw",
+    "2u.pw",
     "adf.ly",
+    "bc.vc",
     "bit.do",
-    "s.id",
+    "bit.ly",
+    "bitly.is",
     "bl.ink",
+    "buff.ly",
+    "chilp.it",
+    "clck.ru",
+    "cli.re",
+    "clk.sh",
+    "cutt.ly",
+    "dlvr.it",
+    "exe.io",
+    "gestyy.com",
+    "goo.gl",
+    "hyperurl.co",
+    "is.gd",
+    "ity.im",
+    "lc.cx",
+    "link-to.net",
+    "linkvertise.com",
+    "lnk.bio",
+    "lnk.to",
     "lnkd.in",
+    "ouo.io",
+    "ow.ly",
+    "ppt.cc",
+    "qr.ae",
+    "rb.gy",
+    "rebrand.ly",
+    "reurl.cc",
+    "rotf.lol",
+    "s.id",
+    "sh.st",
+    "short.io",
+    "shorte.st",
+    "shorturl.asia",
+    "shorturl.at",
+    "shrtco.de",
+    "snip.ly",
     "soo.gd",
-    "clk.sh"
+    "t.co",
+    "t.ly",
+    "tiny.cc",
+    "tiny.one",
+    "tiny.pl",
+    "tinyurl.com",
+    "tny.im",
+    "tr.im",
+    "u.to",
+    "urlz.fr",
+    "v.gd",
+    "vk.cc",
+    "x.co",
+    "zpr.io"
   ]
 }
