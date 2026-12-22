@@ -23,6 +23,7 @@
     deepScanEndpoint: document.getElementById('deepScanEndpoint'),
     btnRescan: document.getElementById('btnRescan'),
     btnOpenLab: document.getElementById('btnOpenLab'),
+    btnOpenToolkit: document.getElementById('btnOpenToolkit'),
     btnTrustSite: document.getElementById('btnTrustSite'),
     allowlistBox: document.getElementById('allowlistBox'),
     statInspected: document.getElementById('statInspected'),
@@ -276,6 +277,11 @@
 
   els.btnOpenLab.addEventListener('click', () => {
     sendMsg({ type: 'OPEN_PAGE', path: 'demo/test-lab.html' });
+  });
+
+  els.btnOpenToolkit.addEventListener('click', () => {
+    const tabPart = typeof activeTabId === 'number' ? `?tabId=${encodeURIComponent(activeTabId)}` : '';
+    sendMsg({ type: 'OPEN_PAGE', path: `src/toolkit/toolkit.html${tabPart}` });
   });
 
   els.btnTrustSite.addEventListener('click', async () => {
