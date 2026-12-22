@@ -130,7 +130,7 @@ async function ensureInitialized() {
         const [threatJson, trustedJson, stored] = await Promise.all([
           loadBundledJson('data/threat-lists.json'),
           loadBundledJson('data/trusted-sources.json'),
-          chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'downloadWarnings', 'userAllowlist'])
+          chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'downloadWarnings', 'userAllowlist', 'siteShieldExceptions'])
         ]);
         cachedThreatList = threatJson;
         cachedTrustedData = trustedJson;
