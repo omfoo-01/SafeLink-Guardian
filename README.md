@@ -156,3 +156,10 @@ SafeLink Guardian also includes a local-first manual QA workspace. Open it from 
 
 After merging the feature pull request, download the repository ZIP, extract it, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extracted repository folder. The extension remains usable without deploying the optional reputation backend.
 
+
+
+## Ad & Tracker Shields
+
+SafeLink Guardian includes a local Manifest V3 declarative network ruleset for known third-party advertising and analytics domains. It is enabled by default and can be paused globally or for the current website from the popup. Per-site exceptions are stored locally and applied as higher-priority dynamic allow rules.
+
+The bundled list is intentionally conservative and finite; it is not a full Brave Shields or EasyList replacement. Some ads, first-party promotions, new domains, YouTube/video ads, and server-side ads may remain. The extension does not claim Brave's browser-native fingerprint randomization, CNAME uncloaking, bounce-tracking protections, or full cookie partitioning. Reload the current page after changing its per-site Shields setting.
