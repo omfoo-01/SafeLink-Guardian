@@ -96,6 +96,26 @@
       });
       const disguiseCheck = hasDangerousExtInTextOrHref(resolvedHref, label);
 
+      // Native hover tooltip: explain local findings without claiming an unchecked link is safe.
+      if (!a.dataset.safelinkOriginalTitle) {
+        a.dataset.safelinkOriginalTitle = a.getAttribute('title') || '';
+      }
+      const hoverVerdict = disguiseCheck.isDisguised
+        ? 'SUSPICIOUS DOWNLOAD'
+        : urlAnalysis.score >= 65
+        ? 'HIGH RISK'
+        : urlAnalysis.score >= 45
+        ? 'SUSPICIOUS'
+        : urlAnalysis.score >= 20
+        ? 'CAUTION'
+        : (urlAnalysis.isTrusted ? 'Known trusted source' : 'No known local threat indicators');
+      const hoverDetail = urlAnalysis.reasons[0] ? ' — ' + urlAnalysis.reasons[0].title : '';
+      a.title = '[SafeLink Guardian] ' + hoverVerdict +
+        ' · Local risk score ' + urlAnalysis.score + '/100' + hoverDetail +
+        '. No local match does not guarantee safety.' +
+        (a.dataset.safelinkOriginalTitle ? ' | ' + a.dataset.safelinkOriginalTitle : '');
+
+
       if (urlAnalysis.isShortener) {
         stats.shorteners += 1;
         markLinkBadge(a, `Shortened link (${urlAnalysis.host}) — verify real destination before opening`, 'caution');
@@ -348,14 +368,14 @@
           <span class="score-pill">${escapeHtml(report.severityLabel)} · ${report.score}/100</span>
         </div>
         <div class="body">
-          <p class="title">${clickFixBlockedCount > 0 ? 'ClickFix clipboard hijack blocked' : 'Caution: deceptive elements spotted on this page'}</p>
+          <p class="title">${clickFixBlockedCount > 0 ? 'ClickFix clipboard hijack blocked' : (report.linkTarget ? 'Potentially risky link blocked before navigation' : 'Caution: deceptive elements spotted on this page')}</p>
           <ul>${reasonItems}</ul>
           ${clipBlock}
         </div>
         <div class="actions">
           <button class="btn-back" id="sl-back">Go Back Safely</button>
           <a class="btn btn-safe" href="https://nptel.ac.in/" target="_blank" rel="noopener noreferrer">Trusted Source</a>
-          <button class="btn-dismiss" id="sl-dismiss">Proceed / Hide</button>
+          <button class="btn-dismiss" id="sl-dismiss">${report.linkTarget ? "Hide warning; click link again to continue" : "Proceed / Hide"}</button>
         </div>
       </div>
     `;
@@ -520,7 +540,7 @@
         domainIndex
       });
       const hasDisguisedArchive = urlRes.reasons.some((r) => r.code === 'DISGUISED_ARCHIVE');
-      if ((check.isDisguised || hasDisguisedArchive || urlRes.score >= 65) && !anchor.dataset.safelinkConfirmed) {
+      if ((check.isDisguised || hasDisguisedArchive || urlRes.score >= 45) && !anchor.dataset.safelinkConfirmed) {
         event.preventDefault();
         event.stopPropagation();
         const combinedScore = Math.min(100, Math.max(urlRes.score, check.extRes.score));
@@ -534,7 +554,8 @@
           score: combinedScore,
           severity,
           severityLabel: SafeLinkAnalyzer.getSeverityLabel(severity),
-          reasons
+          reasons,
+          linkTarget: href
         });
         // Allow user to click again after seeing warning if they intentionally want informed control
         anchor.dataset.safelinkConfirmed = '1';
