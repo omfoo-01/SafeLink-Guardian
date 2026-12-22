@@ -599,7 +599,9 @@
       const labelText = Array.from(el.labels).map(label => label.textContent || '').join(' ').trim();
       if (labelText) return labelText;
     }
-    return String(el.innerText || el.textContent || el.getAttribute('title') || el.value || '').trim();
+    const isInputButton = el.tagName === 'INPUT' && ['button', 'submit', 'reset'].includes(String(el.type || '').toLowerCase());
+    const text = isInputButton ? el.value : (el.innerText || el.textContent || '');
+    return String(text || el.getAttribute('title') || '').trim();
   }
 
   function runAccessibilityScan() {
@@ -723,15 +725,16 @@
       const name = String(el.name || el.id || getAccessibleName(el)).toLowerCase();
       let value = '';
       if (type === 'checkbox') {
-        el.checked = edge ? !el.required && false : (el.required ? true : false);
+        el.checked = edge ? false : Boolean(el.required);
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
         changes.push({ label: getAccessibleName(el) || name || 'checkbox', value: String(el.checked) });
         return;
       }
       if (type === 'radio') {
-        if (radioGroups.has(el.name || '__unnamed_radio')) return;
-        radioGroups.add(el.name || '__unnamed_radio');
+        const groupKey = el.name ? 'name:' + el.name : 'unnamed:' + fields.indexOf(el);
+        if (radioGroups.has(groupKey)) return;
+        radioGroups.add(groupKey);
         if (!edge) {
           el.checked = true;
           el.dispatchEvent(new Event('change', { bubbles: true }));
