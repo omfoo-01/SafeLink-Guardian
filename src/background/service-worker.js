@@ -93,17 +93,26 @@ function parseCustomAdFilters(text) {
     let line = rawLine.trim();
     if (!line || line.startsWith('!') || line.startsWith('#') || line.startsWith('[')) continue;
     line = line.replace(/^\|\|/, '').replace(/\^.*$/, '').trim();
-    const hostMatch = line.match(/^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+)/i);
-    if (hostMatch) line = hostMatch[1];
-    if (line.includes('/') || line.includes('*') || line.includes('
+    const hostsEntry = line.match(/^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+)/i);
+    if (hostsEntry) line = hostsEntry[1];
+    if (line.includes('/') || line.includes('*') || line.includes('$') || line.includes(' ')) continue;
+    try {
+      const host = new URL('https://' + line).hostname.toLowerCase().replace(/^www\./, '');
+      if (host && host.includes('.') && host.length <= 253 && !host.startsWith('.') && !host.endsWith('.')) domains.add(host);
+    } catch (_) {}
+    if (domains.size > MAX_CUSTOM_FILTER_DOMAINS) return { ok: false, error: 'Custom list exceeds the 1,000-domain limit.' };
+  }
+  if (!domains.size) return { ok: false, error: 'No valid domains found. Use one domain per line or ||domain^ filter syntax.' };
+  return { ok: true, domains: Array.from(domains) };
+}
+
+function normalizeShieldHost(value) {
   const raw = String(value || '').trim().toLowerCase();
   if (!raw || raw.length > 253 || raw.includes('/') || raw.includes(':')) return '';
   const host = SafeLinkAnalyzer.normalizeHost(raw);
   if (!host || host === 'localhost' || !host.includes('.')) return '';
   return host;
 }
-
-
 const MAX_CUSTOM_DOMAINS = 25000;
 const EXTENSION_ORIGIN = chrome.runtime.getURL('');
 
