@@ -801,7 +801,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (type === 'SAVE_HIDDEN_ELEMENT') {
       let senderHost = '';
       try { senderHost = sender.tab && normalizeShieldHost(new URL(sender.tab.url).hostname); } catch (_) {}
-      const host = senderHost || normalizeShieldHost(message.host || '');
+      const host = senderHost;
       const selector = String(message.selector || '').trim();
       if (!host || !selector || selector.length > 500 || /[<>]/.test(selector)) {
         sendResponse({ ok: false, error: 'Invalid website or CSS selector.' }); return;
