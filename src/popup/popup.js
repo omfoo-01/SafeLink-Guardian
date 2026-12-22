@@ -317,13 +317,34 @@
     await saveSetting({ annoyanceFilterEnabled: els.toggleAnnoyanceFilter.checked });
     if (typeof activeTabId === 'number') chrome.tabs.sendMessage(activeTabId, { type: 'RESCAN_PAGE' }, () => {});
   });
-  els.toggleThirdPartyCookies.addEventListener('change', () => {
+  els.toggleThirdPartyCookies.addEventListener('change', async () => {
     const setting = chrome.privacy && chrome.privacy.websites && chrome.privacy.websites.thirdPartyCookiesAllowed;
     if (!setting) return;
     const shouldBlock = els.toggleThirdPartyCookies.checked;
-    setting.set({ value: !shouldBlock }, () => {
-      if (chrome.runtime.lastError) { els.toggleThirdPartyCookies.checked = !shouldBlock; els.privacyEnhancementsStatus.textContent = 'Could not change cookie preference: ' + chrome.runtime.lastError.message; }
-      else els.privacyEnhancementsStatus.textContent = shouldBlock ? 'Third-party cookies blocked browser-wide. Some sign-in and embedded services may be affected.' : 'Third-party cookies allowed browser-wide.';
+    setting.get({}, async details => {
+      if (chrome.runtime.lastError || details.levelOfControl === 'not_controllable' || details.levelOfControl === 'controlled_by_other_extensions') {
+        els.toggleThirdPartyCookies.checked = !shouldBlock;
+        els.privacyEnhancementsStatus.textContent = 'Cookie preference is controlled by browser policy or another extension.';
+        return;
+      }
+      const saved = await chrome.storage.local.get('safelinkOriginalThirdPartyCookiesAllowed');
+      if (shouldBlock && !Object.prototype.hasOwnProperty.call(saved, 'safelinkOriginalThirdPartyCookiesAllowed')) {
+        await chrome.storage.local.set({ safelinkOriginalThirdPartyCookiesAllowed: details.value });
+      }
+      const targetValue = shouldBlock ? false :
+        (Object.prototype.hasOwnProperty.call(saved, 'safelinkOriginalThirdPartyCookiesAllowed')
+          ? saved.safelinkOriginalThirdPartyCookiesAllowed : true);
+      setting.set({ value: targetValue }, async () => {
+        if (chrome.runtime.lastError) {
+          els.toggleThirdPartyCookies.checked = !shouldBlock;
+          els.privacyEnhancementsStatus.textContent = 'Could not change cookie preference: ' + chrome.runtime.lastError.message;
+        } else {
+          if (!shouldBlock) await chrome.storage.local.remove('safelinkOriginalThirdPartyCookiesAllowed');
+          els.privacyEnhancementsStatus.textContent = shouldBlock
+            ? 'Third-party cookies blocked browser-wide. Some sign-in and embedded services may be affected.'
+            : 'Previous third-party cookie preference restored.';
+        }
+      });
     });
   });
   els.btnPickElement.addEventListener('click', () => {
