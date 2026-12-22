@@ -908,7 +908,7 @@
 
 
   function setVisualOverlay(dataUrl, opacity) {
-    if (typeof dataUrl !== 'string' || !/^data:image\\/(png|jpeg|webp);base64,/i.test(dataUrl) || dataUrl.length > 7 * 1024 * 1024) {
+    if (typeof dataUrl !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/i.test(dataUrl) || dataUrl.length > 7 * 1024 * 1024) {
       return { ok: false, error: 'Invalid image data or image exceeds the size limit.' };
     }
     const safeOpacity = Math.min(0.9, Math.max(0.1, Number(opacity) || 0.4));
@@ -918,8 +918,7 @@
       (document.documentElement || document.body).appendChild(visualOverlayHost);
       visualOverlayShadow = visualOverlayHost.attachShadow({ mode: 'closed' });
     }
-    const shadow = visualOverlayHost.shadowRoot;
-    // Closed shadow roots cannot be read from the host; retain a reference separately below.
+    // A reference to the closed shadow root is retained separately.
     return applyOverlayImage(visualOverlayHost, dataUrl, safeOpacity);
   }
 
