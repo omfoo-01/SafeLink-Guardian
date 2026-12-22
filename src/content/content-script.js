@@ -495,17 +495,24 @@
 
   // QA diagnostics are collected in memory only and exported only after a user action.
   window.addEventListener('message', (event) => {
-    if (event.source !== window || !event.data || !event.data.__safelinkGuardianQaDiagnostic) return;
-    const entry = {
-      level: String(event.data.level || 'info').slice(0, 20),
-      message: String(event.data.message || '').slice(0, 1000),
-      source: String(event.data.source || '').slice(0, 1000),
-      line: Number(event.data.line) || 0,
-      timestamp: Number(event.data.timestamp) || Date.now()
-    };
-    qaDiagnostics.push(entry);
-    if (qaDiagnostics.length > 150) qaDiagnostics.shift();
+    if (event.source !== window || !event.data) return;
+    const incoming = event.data.__safelinkGuardianQaSnapshot
+      ? event.data.events
+      : (event.data.__safelinkGuardianQaDiagnostic ? [event.data.entry] : []);
+    if (!Array.isArray(incoming)) return;
+    incoming.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      qaDiagnostics.push({
+        level: String(item.level || 'info').slice(0, 20),
+        message: String(item.message || '').slice(0, 1000),
+        source: String(item.source || '').slice(0, 1000),
+        line: Number(item.line) || 0,
+        timestamp: Number(item.timestamp) || Date.now()
+      });
+    });
+    while (qaDiagnostics.length > 150) qaDiagnostics.shift();
   });
+  window.postMessage({ __safelinkGuardianQaSnapshotRequest: true }, location.origin);
 
   // Listen for ClickFix detections from MAIN world hook (validated & rate-limited to prevent fake-message spam)
   window.addEventListener('message', (event) => {
