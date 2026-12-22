@@ -25,6 +25,7 @@
       <button class="nav-item active" data-panel="bug"><span>▣</span> Bug Capture</button>
       <button class="nav-item" data-panel="responsive"><span>▯</span> Responsive</button>
       <button class="nav-item" data-panel="accessibility"><span>◉</span> Accessibility</button>
+      <button class="nav-item" data-panel="forms"><span>▤</span> Form Test Data</button>
       <button class="nav-item" data-panel="visual"><span>▧</span> Visual Overlay</button>
       <button class="nav-item" data-panel="cookies"><span>◌</span> Cookies & Cache</button>
       <button class="nav-item" data-panel="json"><span>{ }</span> JSON Formatter</button>
@@ -79,6 +80,22 @@
           <div id="linkAuditResults" class="issue-list"></div>
         </div>
         <p class="hint">This is a lightweight heuristic scan, not a full WCAG conformance audit. It does not replace keyboard, screen-reader, manual contrast or assistive-technology testing.</p>
+      </section>
+
+      <section class="panel" id="panel-forms">
+        <div class="page-heading"><div><p class="eyebrow">FUNCTIONAL TESTING</p><h1>Form Test Data</h1><p>Generate synthetic values for form fields without using personal information.</p></div><span class="pill">No AI or upload</span></div>
+        <div class="card">
+          <p class="hint">This tool skips password, file, hidden, payment and submit fields. It never submits the form. Test values are synthetic examples only.</p>
+          <div class="button-row">
+            <label for="formProfile">Test profile</label>
+            <select id="formProfile"><option value="valid">Valid sample data</option><option value="edge">Validation edge cases</option></select>
+            <button class="btn btn-outline" id="inspectForms">Inspect forms</button>
+            <button class="btn btn-primary" id="fillTestData">Fill safe fields</button>
+          </div>
+          <div id="formSummary" class="summary-grid"></div>
+          <div id="formStatus" class="status" role="status"></div>
+          <div id="formFieldResults" class="issue-list"></div>
+        </div>
       </section>
 
       <section class="panel" id="panel-visual">
