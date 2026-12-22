@@ -26,8 +26,15 @@
   }
 
   async function refreshContext() {
-    const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    activeTab = tabs[0] || null;
+    const requestedId = Number(new URLSearchParams(location.search).get('tabId'));
+    if (Number.isInteger(requestedId) && requestedId >= 0) {
+      try { activeTab = await chrome.tabs.get(requestedId); }
+      catch (_) { activeTab = null; }
+    }
+    if (!activeTab || !/^https?:\/\//i.test(activeTab.url || '')) {
+      const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      activeTab = tabs.find(tab => /^https?:\/\//i.test(tab.url || '')) || null;
+    }
     const chip = $('activeSite');
     if (!activeTab || !/^https?:\/\//i.test(activeTab.url || '')) {
       chip.textContent = 'Open an HTTP/HTTPS website to use page tools';
@@ -276,18 +283,19 @@
     }
   });
 
-  async function requestSitePermissions() {
-    await refreshContext();
-    if (!activeTab?.url) throw new Error('Open a website first.');
+  function requestSitePermissions() {
+    if (!activeTab?.url) return Promise.reject(new Error('Open a website first.'));
     const site = new URL(activeTab.url);
-    if (!['http:', 'https:'].includes(site.protocol)) throw new Error('This tool works only on HTTP/HTTPS sites.');
+    if (!['http:', 'https:'].includes(site.protocol)) return Promise.reject(new Error('This tool works only on HTTP/HTTPS sites.'));
     const pattern = site.origin + '/*';
-    const granted = await chrome.permissions.request({
-      permissions: ['cookies'],
-      origins: [pattern]
+    // Request directly in the user click handler so Chrome can attribute the prompt to a gesture.
+    return new Promise((resolve, reject) => {
+      chrome.permissions.request({ permissions: ['cookies'], origins: [pattern] }, granted => {
+        if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
+        if (!granted) return reject(new Error('Cookie permission was not granted.'));
+        resolve(site);
+      });
     });
-    if (!granted) throw new Error('Cookie permission was not granted.');
-    return site;
   }
 
   function renderCookies(cookies) {
@@ -314,7 +322,7 @@
       remove.className = 'btn btn-outline';
       remove.textContent = 'Delete';
       remove.addEventListener('click', async () => {
-        const result = await sendWorker({ type: 'TOOLKIT_REMOVE_COOKIE', cookie });
+        const result = await sendWorker({ type: 'TOOLKIT_REMOVE_COOKIE', origin: new URL(activeTab.url).origin, cookie });
         if (result.ok) {
           setStatus('cacheStatus', 'Cookie deleted: ' + cookie.name, 'success');
           $('loadCookies').click();
@@ -361,9 +369,17 @@
   });
 
   $('clearHttpCache').addEventListener('click', async () => {
+    if (!activeTab?.id) { setStatus('cacheStatus', 'Open a website first.', 'error'); return; }
     if (!confirm('Clear the browser HTTP cache for the current site?')) return;
     try {
-      await refreshContext();
+      const permissionPromise = new Promise((resolve, reject) => {
+        chrome.permissions.request({ permissions: ['browsingData'] }, granted => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve(granted);
+        });
+      });
+      const granted = await permissionPromise;
+      if (!granted) throw new Error('Browsing data permission was not granted.');
       const result = await sendWorker({ type: 'TOOLKIT_CLEAR_HTTP_CACHE', tabId: activeTab.id });
       if (!result.ok) throw new Error(result.error || 'Could not clear HTTP cache.');
       setStatus('cacheStatus', 'HTTP cache cleared for ' + result.origin + '.', 'success');
@@ -431,10 +447,18 @@
       setStatus('apiStatus', method + ' requests cannot include this request body.', 'error');
       return;
     }
-    setStatus('apiStatus', 'Sending request…');
+    setStatus('apiStatus', 'Requesting host access…');
     $('apiResponse').textContent = '';
     const started = performance.now();
     try {
+      const granted = await new Promise((resolve, reject) => {
+        chrome.permissions.request({ origins: [url.origin + '/*'] }, value => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve(value);
+        });
+      });
+      if (!granted) throw new Error('Host permission was not granted.');
+      setStatus('apiStatus', 'Sending request…');
       const response = await fetch(url.href, {
         method,
         headers,
