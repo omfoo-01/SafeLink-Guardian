@@ -308,6 +308,7 @@
     setting.get({}, details => {
       if (chrome.runtime.lastError) { els.toggleThirdPartyCookies.disabled = true; els.privacyEnhancementsStatus.textContent = chrome.runtime.lastError.message; return; }
       els.toggleThirdPartyCookies.checked = details.value === false;
+      els.toggleThirdPartyCookies.disabled = !['controllable_by_this_extension', 'controlled_by_this_extension'].includes(details.levelOfControl);
       els.privacyEnhancementsStatus.textContent = 'Third-party cookies: ' + (details.value === false ? 'blocked' : 'allowed') + ' · ' + details.levelOfControl;
     });
   }
@@ -322,7 +323,7 @@
     if (!setting) return;
     const shouldBlock = els.toggleThirdPartyCookies.checked;
     setting.get({}, async details => {
-      if (chrome.runtime.lastError || details.levelOfControl === 'not_controllable' || details.levelOfControl === 'controlled_by_other_extensions') {
+      if (chrome.runtime.lastError || !['controllable_by_this_extension', 'controlled_by_this_extension'].includes(details.levelOfControl)) {
         els.toggleThirdPartyCookies.checked = !shouldBlock;
         els.privacyEnhancementsStatus.textContent = 'Cookie preference is controlled by browser policy or another extension.';
         return;
