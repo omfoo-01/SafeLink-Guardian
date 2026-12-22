@@ -92,3 +92,33 @@ safelink-guardian-v2/
 ## License
 
 MIT — see `LICENSE`.
+
+## Optional Online Reputation & IP Privacy (v2.1)
+
+The default protection remains local-first and offline-capable. This branch adds an optional Privacy tab and a separately deployable API service:
+
+- **Hover link guidance:** local URL analysis is shown in the link tooltip; suspicious links are warned before navigation at the existing caution threshold.
+- **Online URL reputation:** manually checks a submitted URL with Google Safe Browsing when the user enables online checks and configures an API origin.
+- **Public IP lookup:** user-triggered lookup via ipify. The returned address is the public egress address seen by that service (which may be a VPN/proxy exit).
+- **WebRTC diagnostics:** user-triggered ICE candidate test. A public server-reflexive candidate is a disclosure to the STUN service, not automatic proof of a leak.
+- **WebRTC privacy control:** Chrome's `disable_non_proxied_udp` policy can restrict non-proxied UDP. This can break or degrade real-time calls and is not a VPN or IP masking.
+- **IP reputation:** manually checks the retrieved IP with AbuseIPDB through the optional backend.
+- **Backend:** `server/` keeps provider API keys off-device, validates requests, uses fixed upstream providers, rate-limits requests, and does not persist submitted URLs/IPs.
+
+### Configure optional online checks
+
+See [server/README.md](server/README.md). Online checks are OFF by default. Configure a server with HTTPS (localhost HTTP is permitted for development), then set its origin in **More → Optional Online Threat Intelligence**. The extension requests host access for the configured origin. Google Safe Browsing and AbuseIPDB API keys belong only in the server's untracked `.env` file.
+
+### Run project checks
+
+```bash
+npm run check
+npm test
+```
+
+### Privacy and accuracy notes
+
+A clean local or reputation lookup means **no known match was returned**, not that a site is guaranteed safe. Online URL checks share the submitted URL with Google Safe Browsing through your server. IP reputation checks share the selected IP with your server and AbuseIPDB. Public IP lookup contacts ipify. WebRTC diagnostics contact the configured public STUN server. These checks are initiated by the user; local URL and download analysis continues to work without them.
+
+SafeLink Guardian does not provide a VPN, encrypt all browser traffic, or guarantee prevention of every IP disclosure. A VPN/proxy is required to change the public egress IP seen by websites.
+

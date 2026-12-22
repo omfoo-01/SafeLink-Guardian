@@ -13,7 +13,9 @@ const DEFAULT_SETTINGS = {
   offlineListGuard: true,
   autoPauseThreshold: 45,
   deepScanOptIn: false,
-  deepScanEndpoint: ''
+  deepScanEndpoint: '',
+  securityApiEndpoint: '',
+  remoteThreatChecksOptIn: false
 };
 
 const DEFAULT_STATS = {
@@ -460,6 +462,52 @@ async function performDeepPrefixScan(prefixHex) {
   }
 }
 
+
+function normalizedSecurityApiBase() {
+  if (!cachedSettings.remoteThreatChecksOptIn) return '';
+  try {
+    const url = new URL(String(cachedSettings.securityApiEndpoint || '').trim());
+    const localHttp = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+    if (url.protocol !== 'https:' && !localHttp) return '';
+    if (url.username || url.password || url.search || url.hash || (url.pathname !== '/' && url.pathname !== '')) return '';
+    return url.origin;
+  } catch (_) {
+    return '';
+  }
+}
+
+async function callSecurityApi(path, payload) {
+  const base = normalizedSecurityApiBase();
+  if (!base) throw new Error('Online threat checks are disabled or no valid HTTPS API endpoint is configured.');
+  const response = await fetch(base + path, {
+    method: 'POST',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || ('Security API returned HTTP ' + response.status));
+  return data;
+}
+
+async function fetchPublicIpAddress() {
+  const response = await fetch('https://api64.ipify.org?format=json', {
+    method: 'GET',
+    credentials: 'omit',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000)
+  });
+  if (!response.ok) throw new Error('Public IP lookup service is unavailable.');
+  const data = await response.json();
+  const ip = String(data.ip || '').trim();
+  if (!ip || ip.length > 64 || !/^[0-9a-fA-F:.]+$/.test(ip)) {
+    throw new Error('The public IP lookup returned an invalid address.');
+  }
+  return ip;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     await ensureInitialized();
@@ -557,6 +605,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
 
+
+    if (type === 'GET_PUBLIC_IP') {
+      try {
+        const ip = await fetchPublicIpAddress();
+        sendResponse({ ok: true, ip });
+      } catch (err) {
+        sendResponse({ ok: false, error: err.message || 'Public IP lookup failed.' });
+      }
+      return;
+    }
+
+    if (type === 'REMOTE_URL_REPUTATION') {
+      try {
+        const rawUrl = String(message.url || '').trim();
+        const parsed = new URL(rawUrl);
+        if (!['http:', 'https:'].includes(parsed.protocol) || rawUrl.length > 4096) {
+          throw new Error('Only valid HTTP and HTTPS URLs can be checked.');
+        }
+        const result = await callSecurityApi('/api/url-check', { url: parsed.href });
+        sendResponse({ ok: true, result });
+      } catch (err) {
+        sendResponse({ ok: false, error: err.message || 'Online URL check failed.' });
+      }
+      return;
+    }
+
+    if (type === 'REMOTE_IP_REPUTATION') {
+      try {
+        const ip = String(message.ip || '').trim();
+        if (!ip || ip.length > 64 || !/^[0-9a-fA-F:.]+$/.test(ip)) {
+          throw new Error('Enter a valid IP address.');
+        }
+        const result = await callSecurityApi('/api/ip-check', { ip });
+        sendResponse({ ok: true, result });
+      } catch (err) {
+        sendResponse({ ok: false, error: err.message || 'IP reputation check failed.' });
+      }
+      return;
+    }
+
     if (type === 'ANALYZE_URL') {
       cachedStats.linksChecked += 1;
       persistStats();
@@ -582,7 +670,36 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (type === 'UPDATE_SETTINGS') {
-      cachedSettings = { ...cachedSettings, ...(message.settings || {}) };
+      const patch = { ...(message.settings || {}) };
+      if (Object.prototype.hasOwnProperty.call(patch, 'securityApiEndpoint')) {
+        const rawEndpoint = String(patch.securityApiEndpoint || '').trim();
+        if (rawEndpoint) {
+          let parsedEndpoint;
+          try { parsedEndpoint = new URL(rawEndpoint); } catch (_) {
+            sendResponse({ ok: false, error: 'Enter a valid security API origin.' });
+            return;
+          }
+          const localHttp = parsedEndpoint.protocol === 'http:' &&
+            (parsedEndpoint.hostname === 'localhost' || parsedEndpoint.hostname === '127.0.0.1');
+          if ((parsedEndpoint.protocol !== 'https:' && !localHttp) ||
+              parsedEndpoint.username || parsedEndpoint.password ||
+              (parsedEndpoint.pathname !== '/' && parsedEndpoint.pathname !== '') ||
+              parsedEndpoint.search || parsedEndpoint.hash) {
+            sendResponse({ ok: false, error: 'Use an HTTPS API origin (HTTP is allowed only for localhost development).' });
+            return;
+          }
+          patch.securityApiEndpoint = parsedEndpoint.origin;
+        } else {
+          patch.securityApiEndpoint = '';
+          patch.remoteThreatChecksOptIn = false;
+        }
+      }
+      if (patch.remoteThreatChecksOptIn === true &&
+          !(patch.securityApiEndpoint || cachedSettings.securityApiEndpoint)) {
+        sendResponse({ ok: false, error: 'Configure a security API endpoint before enabling online checks.' });
+        return;
+      }
+      cachedSettings = { ...cachedSettings, ...patch };
       rebuildDomainIndex();
       await chrome.storage.local.set({ settings: cachedSettings });
       sendResponse({ ok: true, settings: cachedSettings });

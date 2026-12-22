@@ -46,7 +46,7 @@ body {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: #fff;
   border-bottom: 1px solid var(--sl-border);
 }
@@ -542,3 +542,5 @@ body {
   font-size: 11px;
   color: var(--sl-navy);
 }
+
+@media (max-width: 360px) { .tab { font-size: 10px; padding-left: 2px; padding-right: 2px; } }

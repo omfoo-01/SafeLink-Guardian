@@ -24,6 +24,7 @@
     <button class="tab" role="tab" aria-selected="false" data-tab="check">Check</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="learn">Learn</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="more">More</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="privacy">Privacy</button>
   </nav>
 
   <main class="content">
@@ -122,6 +123,41 @@
       </div>
     </section>
 
+
+    <!-- TAB 5: PRIVACY (Public IP, WebRTC, Reputation) -->
+    <section class="panel" id="tab-privacy" role="tabpanel">
+      <div class="card-block">
+        <h3 class="section-label">Public IP Exposure</h3>
+        <p class="small-note">Fetches your current public IP from ipify only when you press the button. This shares a lookup request with that provider.</p>
+        <button class="btn btn-primary" id="btnRunIpScan">Check My Public IP</button>
+        <div id="publicIpResult" class="result-box hidden" aria-live="polite"></div>
+      </div>
+
+      <div class="card-block">
+        <h3 class="section-label">WebRTC Leak Test</h3>
+        <p class="small-note">A manual test using Google's public STUN server. The STUN service can observe your network address. A discovered public candidate is not, by itself, proof of a VPN leak.</p>
+        <button class="btn btn-soft" id="btnTestWebRTC">Run WebRTC Test</button>
+        <div id="webrtcResult" class="result-box hidden" aria-live="polite"></div>
+      </div>
+
+      <div class="card-block">
+        <h3 class="section-label">WebRTC Privacy Control</h3>
+        <p class="small-note">Restricts non-proxied UDP in Chrome. This can affect calls, conferencing, and peer-to-peer apps. It is not a VPN and does not hide your regular public IP.</p>
+        <div class="quick-actions">
+          <button class="btn btn-primary" id="btnEnableWebRTCProtection">Restrict Non-Proxied UDP</button>
+          <button class="btn btn-outline" id="btnRestoreWebRTC">Restore Previous</button>
+        </div>
+        <p id="webRtcPolicyStatus" class="small-note" aria-live="polite">Checking browser policy…</p>
+      </div>
+
+      <div class="card-block">
+        <h3 class="section-label">IP Reputation</h3>
+        <p class="small-note">Checks the public IP you fetched against AbuseIPDB through your configured security server. Your IP is shared with that server and AbuseIPDB when you run this check.</p>
+        <button class="btn btn-soft" id="btnCheckIpReputation" disabled>Check Public IP Reputation</button>
+        <div id="ipReputationResult" class="result-box hidden" aria-live="polite"></div>
+      </div>
+    </section>
+
     <!-- TAB 3: LEARN (Trusted Sources) -->
     <section class="panel" id="tab-learn" role="tabpanel">
       <p class="intro-text">Skip risky mirrors and fake PDF portals. Open verified, free academic sources directly:</p>
@@ -167,6 +203,23 @@
         <div id="allowlistBox" class="allowlist-box">
           <p class="empty-note">No custom trusted sites yet.</p>
         </div>
+      </div>
+
+
+      <div class="card-block">
+        <h3 class="section-label">Optional Online Threat Intelligence</h3>
+        <p class="small-note">Offline protection stays available without a server. Configure your own HTTPS SafeLink API to check submitted URLs against Google Safe Browsing and IP reputation against AbuseIPDB. API keys stay on your server, never in this extension. Online checks are off by default.</p>
+        <label class="toggle-row compact">
+          <div>
+            <strong>Enable Online Checks</strong>
+            <span>Only runs when you manually scan a URL or IP.</span>
+          </div>
+          <input type="checkbox" id="toggleRemoteThreats" />
+          <span class="switch"></span>
+        </label>
+        <input type="url" id="securityApiEndpoint" class="endpoint-input" placeholder="https://your-security-api.example" autocomplete="off" spellcheck="false" />
+        <button class="btn btn-primary" id="btnSaveSecurityApi" style="margin-top:8px;width:100%;">Save API Settings &amp; Grant Access</button>
+        <p id="securityApiFeedback" class="small-note" aria-live="polite"></p>
       </div>
 
       <div class="card-block">

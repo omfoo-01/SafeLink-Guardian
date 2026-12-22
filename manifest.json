@@ -27,7 +27,8 @@
     "activeTab",
     "tabs",
     "notifications",
-    "contextMenus"
+    "contextMenus",
+    "privacy"
   ],
   "content_scripts": [
     {
@@ -55,5 +56,11 @@
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self';"
-  }
+  },
+  "optional_host_permissions": [
+    "https://api64.ipify.org/*",
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ]
 }
