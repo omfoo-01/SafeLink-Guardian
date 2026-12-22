@@ -207,6 +207,40 @@
     }
   });
 
+  $('auditLinks').addEventListener('click', async () => {
+    const root = $('linkAuditResults');
+    root.textContent = 'Checking up to 100 unique links…';
+    try {
+      await refreshContext();
+      const result = await sendPage({ type: 'QA_LINK_AUDIT' });
+      if (!result.ok) throw new Error(result.error || 'Link audit failed.');
+      root.replaceChildren();
+      const summary = document.createElement('p');
+      const broken = (result.entries || []).filter(x => x.status === 'broken').length;
+      const advisory = (result.entries || []).filter(x => x.structuralIssues?.length).length;
+      summary.className = 'hint';
+      summary.textContent = result.total + ' links · ' + result.sameOriginChecked +
+        ' same-origin checked · ' + result.externalNotChecked + ' external not checked · ' +
+        broken + ' HTTP failures · ' + advisory + ' structural advisories.';
+      root.append(summary);
+      (result.entries || []).forEach(entry => {
+        const card = document.createElement('article');
+        card.className = 'issue ' + (entry.status === 'broken' || entry.structuralIssues?.length ? 'error' : '');
+        const heading = document.createElement('strong');
+        heading.textContent = (entry.status || 'unknown').toUpperCase() +
+          (entry.httpStatus ? ' · HTTP ' + entry.httpStatus : '') +
+          ' · ' + (entry.label || '(unlabelled link)');
+        const detail = document.createElement('p');
+        detail.textContent = entry.url + ' — ' + entry.note +
+          (entry.structuralIssues?.length ? ' · ' + entry.structuralIssues.join(' ') : '');
+        card.append(heading, detail);
+        root.append(card);
+      });
+    } catch (error) {
+      root.textContent = 'Link audit failed: ' + error.message;
+    }
+  });
+
   $('generateChecklist').addEventListener('click', async () => {
     try {
       await refreshContext();
