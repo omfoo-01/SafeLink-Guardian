@@ -601,7 +601,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const isPrivileged = isTrustedExtensionSender(sender);
 
     // Content scripts in untrusted tabs may only read config and save their own tab report
-    if (!isPrivileged && type !== 'GET_CONTENT_CONFIG' && type !== 'SAVE_CONTENT_REPORT') {
+    if (!isPrivileged && type !== 'GET_CONTENT_CONFIG' && type !== 'SAVE_CONTENT_REPORT' && type !== 'SAVE_HIDDEN_ELEMENT') {
       sendResponse({ ok: false, error: 'Unauthorized sender.' });
       return;
     }
@@ -790,7 +790,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
     if (type === 'SAVE_HIDDEN_ELEMENT') {
-      const host = normalizeShieldHost(message.host || '');
+      let senderHost = '';
+      try { senderHost = sender.tab && normalizeShieldHost(new URL(sender.tab.url).hostname); } catch (_) {}
+      const host = senderHost || normalizeShieldHost(message.host || '');
       const selector = String(message.selector || '').trim();
       if (!host || !selector || selector.length > 500 || /[<>]/.test(selector)) {
         sendResponse({ ok: false, error: 'Invalid website or CSS selector.' }); return;
@@ -1813,6 +1815,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({
         ok: true,
         enabled: cachedSettings.adBlockEnabled !== false,
+        trackingCleanerEnabled: cachedSettings.trackingCleanerEnabled !== false,
+        httpsFirstEnabled: cachedSettings.httpsFirstEnabled === true,
+        annoyanceFilterEnabled: cachedSettings.annoyanceFilterEnabled === true,
+        customFilterCount: customAdDomains.length,
         host,
         siteShieldEnabled: host ? !siteShieldExceptions.includes(host) : false,
         exceptionCount: siteShieldExceptions.length,
@@ -1877,7 +1883,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         settings: cachedSettings,
         threatList: getEffectiveThreatList(),
         trustedData: cachedTrustedData,
-        allowlist: userAllowlist
+        allowlist: userAllowlist,
+        hiddenSelectors: hiddenElementsByHost[(() => { try { return SafeLinkAnalyzer.normalizeHost(new URL(sender.tab.url).hostname); } catch (_) { return ''; } })()] || []
       });
       return;
     }
