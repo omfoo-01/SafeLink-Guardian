@@ -35,6 +35,50 @@
     window.postMessage({ __safelinkGuardianQaSnapshot: true, events: history.slice(-150) }, location.origin);
   });
 
+  window.addEventListener('message', async function (event) {
+    if (event.source !== window || !event.data || !event.data.__safelinkGuardianQaLinkCheckRequest) return;
+    const requestId = String(event.data.requestId || '');
+    const supplied = Array.isArray(event.data.urls) ? event.data.urls.slice(0, 100) : [];
+    const urls = supplied.filter(value => {
+      try {
+        const url = new URL(value, location.href);
+        return url.origin === location.origin && ['http:', 'https:'].includes(url.protocol);
+      } catch (_) { return false; }
+    });
+    const results = await Promise.all(urls.map(async url => {
+      try {
+        const response = await fetch(url, {
+          method: 'HEAD',
+          mode: 'same-origin',
+          credentials: 'omit',
+          cache: 'no-store',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(6000)
+        });
+        return {
+          url,
+          httpStatus: response.status,
+          status: response.status >= 400 ? 'broken' :
+            (response.status >= 200 && response.status < 400 ? 'reachable' : 'inconclusive'),
+          note: response.status === 405 || response.status === 501
+            ? 'Server does not support HEAD requests; check manually.'
+            : 'Checked using a credential-free same-origin HEAD request.'
+        };
+      } catch (error) {
+        return {
+          url,
+          status: 'inconclusive',
+          note: 'Could not verify with a credential-free HEAD request: ' + safeText(error)
+        };
+      }
+    }));
+    window.postMessage({
+      __safelinkGuardianQaLinkCheckResult: true,
+      requestId,
+      results
+    }, location.origin);
+  });
+
   ['error', 'warn'].forEach(function (level) {
     const original = console[level];
     console[level] = function () {
