@@ -1,4 +1,4 @@
-/* SafeLink Guardian v2 — Local Zero-Knowledge Threat Analyzer
+/* SafeLink Guardian v2 — Local-First Threat Analyzer
  * Works in Chrome/Edge MV3 service worker, content scripts, extension pages, and Node.js tests.
  * Zero external API calls. Everything runs locally on-device.
  */
@@ -358,6 +358,9 @@
     };
   }
 
+  // Real, well-known sites that look similar to a protected domain (e.g. cython.org vs python.org).
+  const KNOWN_LEGIT_LOOKALIKES = ['cython.org', 'gitlab.com', 'mygoogle.com'];
+
   /**
    * Checks a hostname against protected domains for typosquatting and homoglyph attacks.
    */
@@ -370,6 +373,10 @@
       if (domainMatches(clean, legit)) {
         return null; // It IS the legitimate domain (or an authentic subdomain)
       }
+    }
+    // Well-known real sites whose names happen to resemble a protected domain (avoids false positives)
+    for (const known of KNOWN_LEGIT_LOOKALIKES) {
+      if (domainMatches(clean, known)) return null;
     }
 
     const hostCore = stripToCoreLabel(clean);

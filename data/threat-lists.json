@@ -3,7 +3,7 @@
   "listName": "Bundled Offline URLhaus-Compatible Threat List",
   "updatedAt": "2026-12-21T00:00:00Z",
   "offlineOnly": true,
-  "description": "Zero-knowledge bundled offline threat list using RFC 2606 / reserved test domains for safe demonstration. Import any official URLhaus JSON or CSV export in Settings to expand offline coverage with zero server calls.",
+  "description": "Local-first bundled offline threat list using RFC 2606 / reserved test domains for safe demonstration. Import any official URLhaus JSON or CSV export in Settings to expand offline coverage with zero server calls.",
   "maliciousDomains": [
     {
       "domain": "free-pdf-crack.example",
