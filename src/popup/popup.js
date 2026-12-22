@@ -23,6 +23,18 @@
     toggleSiteShield: document.getElementById('toggleSiteShield'),
     siteShieldHost: document.getElementById('siteShieldHost'),
     adBlockStatus: document.getElementById('adBlockStatus'),
+    toggleTrackingCleaner: document.getElementById('toggleTrackingCleaner'),
+    toggleHttpsFirst: document.getElementById('toggleHttpsFirst'),
+    toggleThirdPartyCookies: document.getElementById('toggleThirdPartyCookies'),
+    toggleAnnoyanceFilter: document.getElementById('toggleAnnoyanceFilter'),
+    privacyEnhancementsStatus: document.getElementById('privacyEnhancementsStatus'),
+    btnPickElement: document.getElementById('btnPickElement'),
+    btnClearHiddenElements: document.getElementById('btnClearHiddenElements'),
+    elementBlockerStatus: document.getElementById('elementBlockerStatus'),
+    customAdFiltersInput: document.getElementById('customAdFiltersInput'),
+    btnImportAdFilters: document.getElementById('btnImportAdFilters'),
+    btnClearAdFilters: document.getElementById('btnClearAdFilters'),
+    customAdFiltersStatus: document.getElementById('customAdFiltersStatus'),
     toggleDeepScan: document.getElementById('toggleDeepScan'),
     deepScanEndpoint: document.getElementById('deepScanEndpoint'),
     btnRescan: document.getElementById('btnRescan'),
@@ -224,7 +236,11 @@
       els.toggleClickFix.checked = Boolean(s.antiClickFixGuard);
       els.toggleDownload.checked = Boolean(s.downloadGuard);
       els.toggleOfflineList.checked = Boolean(s.offlineListGuard);
+      els.toggleTrackingCleaner.checked = s.trackingCleanerEnabled !== false;
+      els.toggleHttpsFirst.checked = Boolean(s.httpsFirstEnabled);
+      els.toggleAnnoyanceFilter.checked = Boolean(s.annoyanceFilterEnabled);
       els.toggleDeepScan.checked = Boolean(s.deepScanOptIn);
+      await loadThirdPartyCookieSetting();
       remoteChecksEnabled = Boolean(s.remoteThreatChecksOptIn);
       els.toggleRemoteThreats.checked = remoteChecksEnabled;
       els.securityApiEndpoint.value = s.securityApiEndpoint || '';
@@ -284,6 +300,59 @@
   els.toggleClickFix.addEventListener('change', () => saveSetting({ antiClickFixGuard: els.toggleClickFix.checked }));
   els.toggleDownload.addEventListener('change', () => saveSetting({ downloadGuard: els.toggleDownload.checked }));
   els.toggleOfflineList.addEventListener('change', () => saveSetting({ offlineListGuard: els.toggleOfflineList.checked }));
+
+
+  async function loadThirdPartyCookieSetting() {
+    const setting = chrome.privacy && chrome.privacy.websites && chrome.privacy.websites.thirdPartyCookiesAllowed;
+    if (!setting) { els.toggleThirdPartyCookies.disabled = true; els.privacyEnhancementsStatus.textContent = 'Third-party cookie control is unavailable in this Chrome version.'; return; }
+    setting.get({}, details => {
+      if (chrome.runtime.lastError) { els.toggleThirdPartyCookies.disabled = true; els.privacyEnhancementsStatus.textContent = chrome.runtime.lastError.message; return; }
+      els.toggleThirdPartyCookies.checked = details.value === false;
+      els.privacyEnhancementsStatus.textContent = 'Third-party cookies: ' + (details.value === false ? 'blocked' : 'allowed') + ' · ' + details.levelOfControl;
+    });
+  }
+  els.toggleTrackingCleaner.addEventListener('change', () => saveSetting({ trackingCleanerEnabled: els.toggleTrackingCleaner.checked }));
+  els.toggleHttpsFirst.addEventListener('change', () => saveSetting({ httpsFirstEnabled: els.toggleHttpsFirst.checked }));
+  els.toggleAnnoyanceFilter.addEventListener('change', async () => {
+    await saveSetting({ annoyanceFilterEnabled: els.toggleAnnoyanceFilter.checked });
+    if (typeof activeTabId === 'number') chrome.tabs.sendMessage(activeTabId, { type: 'RESCAN_PAGE' }, () => {});
+  });
+  els.toggleThirdPartyCookies.addEventListener('change', () => {
+    const setting = chrome.privacy && chrome.privacy.websites && chrome.privacy.websites.thirdPartyCookiesAllowed;
+    if (!setting) return;
+    const shouldBlock = els.toggleThirdPartyCookies.checked;
+    setting.set({ value: !shouldBlock }, () => {
+      if (chrome.runtime.lastError) { els.toggleThirdPartyCookies.checked = !shouldBlock; els.privacyEnhancementsStatus.textContent = 'Could not change cookie preference: ' + chrome.runtime.lastError.message; }
+      else els.privacyEnhancementsStatus.textContent = shouldBlock ? 'Third-party cookies blocked browser-wide. Some sign-in and embedded services may be affected.' : 'Third-party cookies allowed browser-wide.';
+    });
+  });
+  els.btnPickElement.addEventListener('click', () => {
+    if (typeof activeTabId !== 'number') { els.elementBlockerStatus.textContent = 'Open a normal website first.'; return; }
+    chrome.tabs.sendMessage(activeTabId, { type: 'PICK_ELEMENT' }, () => {
+      if (chrome.runtime.lastError) els.elementBlockerStatus.textContent = 'Reload the website and try again.';
+      else els.elementBlockerStatus.textContent = 'Picker active: click an element on the page to hide it.';
+    });
+  });
+  els.btnClearHiddenElements.addEventListener('click', async () => {
+    if (typeof activeTabId !== 'number' || !activeHost) return;
+    const result = await sendMsg({ type: 'CLEAR_HIDDEN_ELEMENTS', host: activeHost });
+    if (!result || !result.ok) { els.elementBlockerStatus.textContent = (result && result.error) || 'Could not clear site rules.'; return; }
+    chrome.tabs.sendMessage(activeTabId, { type: 'CLEAR_HIDDEN_ELEMENTS' }, () => {});
+    els.elementBlockerStatus.textContent = 'Saved element rules cleared for ' + activeHost + '.';
+  });
+  els.btnImportAdFilters.addEventListener('click', async () => {
+    els.btnImportAdFilters.disabled = true;
+    const result = await sendMsg({ type: 'IMPORT_AD_FILTERS', text: els.customAdFiltersInput.value });
+    els.btnImportAdFilters.disabled = false;
+    els.customAdFiltersStatus.textContent = result && result.ok ? 'Imported ' + result.imported + ' domains. Reload pages to apply.' : ((result && result.error) || 'Could not import filters.');
+    if (result && result.ok) els.customAdFiltersInput.value = '';
+    await loadState();
+  });
+  els.btnClearAdFilters.addEventListener('click', async () => {
+    const result = await sendMsg({ type: 'CLEAR_AD_FILTERS' });
+    els.customAdFiltersStatus.textContent = result && result.ok ? 'Custom filters cleared.' : 'Could not clear custom filters.';
+    await loadState();
+  });
 
   els.toggleAdBlock.addEventListener('change', async () => {
     const enabled = els.toggleAdBlock.checked;
