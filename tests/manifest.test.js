@@ -72,3 +72,19 @@ test('Tracking cleaner ruleset is declared and has bounded navigation scope', ()
   assert.deepEqual(rules[0].condition.resourceTypes, ['main_frame']);
 });
 
+
+test('All declared DNR rulesets exist and use unique ids', () => {
+  const resources = manifest.declarative_net_request.rule_resources;
+  assert.equal(new Set(resources.map(item => item.id)).size, resources.length);
+  for (const item of resources) {
+    assert.ok(fs.existsSync(path.join(root, item.path)), 'missing DNR ruleset: ' + item.path);
+    const rules = JSON.parse(fs.readFileSync(path.join(root, item.path), 'utf8'));
+    assert.ok(Array.isArray(rules) && rules.length > 0);
+    assert.ok(rules.every(rule => Number.isInteger(rule.id) && rule.id > 0));
+  }
+});
+
+test('Browser-wide cookie control is declared through privacy permission', () => {
+  assert.ok(manifest.permissions.includes('privacy'));
+});
+
