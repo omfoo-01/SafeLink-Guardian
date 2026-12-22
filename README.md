@@ -122,3 +122,34 @@ A clean local or reputation lookup means **no known match was returned**, not th
 
 SafeLink Guardian does not provide a VPN, encrypt all browser traffic, or guarantee prevention of every IP disclosure. A VPN/proxy is required to change the public egress IP seen by websites.
 
+## Free Testing Toolkit
+
+SafeLink Guardian also includes a local-first manual QA workspace. Open it from the extension popup using **Open Testing Toolkit**.
+
+### Included tools
+
+| Tool | Capability | Important limitation |
+|---|---|---|
+| Bug Capture | Exports a JSON report and optional page screenshot; includes in-memory console/runtime diagnostics | Review screenshots and report data before sharing |
+| Responsive Testing | Opens the current page in preset or custom-sized popup windows | Requested window size is not an exact CSS viewport; verify `window.innerWidth` |
+| Accessibility & Page QA | Checks document language/title, landmarks, headings, accessible names, image alt text, iframe titles, duplicate IDs and safer new-tab links | Heuristic checks only; not a WCAG conformance certification |
+| Visual Overlay | Displays a local PNG/JPEG/WebP reference image over the active page with adjustable opacity | Manual comparison; not pixel-diff automation |
+| Cookie Manager | Lists cookie metadata and deletes individual/all cookies for the current origin | Never displays cookie values; requires a per-site optional permission |
+| Cache Manager | Clears current-origin Cache Storage and optionally the browser HTTP cache | Clearing data can sign users out or remove offline app data |
+| JSON Formatter | Formats, minifies and validates JSON locally | No server upload |
+| API Workbench | Sends HTTP requests and displays status, response headers and body | Browser CORS policy still applies; host access is requested when sending |
+| Test Checklist | Generates a basic smoke-test checklist from current page forms, buttons and links | Generated checks must be reviewed and executed by a tester |
+
+### Privacy-first behavior
+
+- No account or cloud service is required for these QA tools.
+- Screenshots, JSON formatting and visual reference images stay in the browser until the user explicitly exports or shares them.
+- Console/runtime diagnostics are kept in page memory and included only when the user chooses to capture a report.
+- Cookie access and HTTP cache clearing are permission-gated and initiated by explicit user actions.
+- API Workbench requests are user-triggered and may send the entered URL, headers and body to the selected API. Do not enter credentials or secrets into reports you plan to share.
+- The responsive tester opens local browser windows; it does not provide BrowserStack's remote real-device cloud or genuine cross-browser matrix.
+
+### Installation
+
+After merging the feature pull request, download the repository ZIP, extract it, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extracted repository folder. The extension remains usable without deploying the optional reputation backend.
+
