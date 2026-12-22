@@ -91,15 +91,14 @@
         includeScreenshot
       });
       if (!capture.ok) throw new Error(capture.error || 'Could not capture the active tab.');
-      let diagnostics = {};
-      if (includeDiagnostics) {
-        try {
-          const response = await sendPage({ type: 'QA_GET_DIAGNOSTICS' });
-          diagnostics = response.diagnostics || {};
-        } catch (error) {
-          diagnostics = { unavailable: error.message };
-        }
+      let pageSnapshot = {};
+      try {
+        const response = await sendPage({ type: 'QA_GET_DIAGNOSTICS' });
+        pageSnapshot = response.diagnostics || {};
+      } catch (error) {
+        pageSnapshot = { unavailable: error.message };
       }
+      const diagnostics = includeDiagnostics ? pageSnapshot : {};
       const report = {
         product: 'SafeLink Guardian Testing Toolkit',
         reportVersion: 1,
