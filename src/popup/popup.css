@@ -385,6 +385,9 @@ body {
 .trusted-list {
   display: grid;
   gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .trusted-item {

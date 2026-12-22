@@ -18,13 +18,17 @@
     'ps1', 'psm1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'hta',
     'lnk', 'reg', 'cpl', 'dll', 'sys', 'drv', 'jar', 'apk', 'dmg',
     'pkg', 'deb', 'rpm', 'sh', 'appimage', 'iso', 'img', 'vhd', 'vhdx',
-    'chm', 'scf', 'url', 'xlsm', 'docm', 'pptm', 'ade', 'adp', 'inf'
+    'chm', 'scf', 'url', 'xlsm', 'docm', 'pptm', 'ade', 'adp', 'inf',
+    'msix', 'msixbundle', 'appx', 'appxbundle', 'application', 'gadget', 'jnlp',
+    'xll', 'wll', 'ocx', 'vb', 'wsc', 'sct', 'command',
+    'iqy', 'slk', 'xlam', 'dotm', 'potm', 'ppam', 'sldm', 'mde', 'ps2', 'psc1'
   ]);
 
   const BENIGN_DISGUISE_EXTENSIONS = new Set([
     'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'rtf',
     'csv', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'mp3', 'mp4',
-    'avi', 'mkv', 'mov', 'wav', 'zip', 'rar', '7z', 'epub', 'odt'
+    'avi', 'mkv', 'mov', 'wav', 'zip', 'rar', '7z', 'epub', 'odt',
+    'bmp', 'tif', 'tiff', 'heic', 'm4a', 'flac', 'ogg', 'webm', 'odp', 'ods', 'md', 'tar', 'gz'
   ]);
 
   const DEFAULT_PROTECTED_DOMAINS = [
@@ -35,18 +39,22 @@
     'stackoverflow.com', 'wikipedia.org', 'youtube.com', 'dropbox.com',
     'python.org', 'cython.org', 'jython.org', 'pypy.org', 'nodejs.org',
     'oracle.com', 'zoom.us', 'canva.com', 'overleaf.com', 'kaggle.com',
-    'leetcode.com', 'geeksforgeeks.org'
+    'leetcode.com', 'geeksforgeeks.org', 'whatsapp.com', 'telegram.org', 'instagram.com',
+    'facebook.com', 'linkedin.com', 'amazon.in', 'flipkart.com', 'paytm.com', 'phonepe.com',
+    'paypal.com', 'apple.com', 'netflix.com', 'npmjs.com', 'pypi.org', 'mozilla.org', 'docker.com'
   ];
 
   const DEFAULT_SHORTENERS = [
     'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'rb.gy', 'cutt.ly',
     'is.gd', 'shorturl.at', 'ow.ly', 'buff.ly', 'tiny.cc', 'v.gd',
-    'rebrand.ly', 'short.io', 'adf.ly', 'bit.do', 's.id', 'bl.ink'
+    'rebrand.ly', 'short.io', 'adf.ly', 'bit.do', 's.id', 'bl.ink', 'lnkd.in',
+    't.ly', 'tiny.one', 'shorte.st', 'ouo.io', 'exe.io', 'bc.vc', 'linkvertise.com', 'sh.st'
   ];
 
   const DEFAULT_SUSPICIOUS_TLDS = [
     '.zip', '.mov', '.tk', '.ml', '.ga', '.cf', '.gq', '.top',
-    '.xyz', '.click', '.rest', '.cam', '.loan', '.work'
+    '.xyz', '.click', '.rest', '.cam', '.loan', '.work', '.icu', '.sbs', '.cyou',
+    '.monster', '.buzz', '.cfd', '.gdn', '.men', '.bid', '.stream', '.download', '.win'
   ];
 
   const HOMOGLYPH_MAP = {
@@ -63,7 +71,15 @@
     { re: /\b(cmd(\.exe)?\s*\/[ck]|bitsadmin|certutil\s+-urlcache)\b/i, label: 'Suspicious CMD/dropper command', weight: 30 },
     { re: /\b(curl|wget)\b[^\n]{0,160}\|\s*(sh|bash|zsh|pwsh|powershell)/i, label: 'Piped remote shell execution', weight: 35 },
     { re: /(-enc|-encodedcommand|frombase64string)\b/i, label: 'Obfuscated Base64 payload', weight: 25 },
-    { re: /(-w\s+hidden|-windowstyle\s+hidden|-ep\s+bypass|-executionpolicy\s+bypass)\b/i, label: 'Hidden/bypass execution flags', weight: 30 }
+    { re: /(-w\s+hidden|-windowstyle\s+hidden|-ep\s+bypass|-executionpolicy\s+bypass)\b/i, label: 'Hidden/bypass execution flags', weight: 30 },
+    { re: /\bmsiexec(\.exe)?\b[^\n]{0,80}(\/i|-i)\s+https?:/i, label: 'Remote MSI installer execution', weight: 35 },
+    { re: /\b(start-process|invoke-item|start-bitstransfer)\b/i, label: 'PowerShell process/download helper', weight: 25 },
+    { re: /\bwmic\b[^\n]{0,40}process\s+call\s+create/i, label: 'WMIC remote process creation', weight: 35 },
+    { re: /\bschtasks(\.exe)?\s+\/create\b/i, label: 'Scheduled-task persistence', weight: 30 },
+    { re: /\bosascript\b[^\n]{0,120}(do\s+shell\s+script|curl|-e)/i, label: 'macOS osascript shell execution', weight: 30 },
+    { re: /\bbase64\s+(-d|--decode)\b[^\n]{0,80}\|\s*(sh|bash|zsh)/i, label: 'Base64-decoded shell pipeline', weight: 35 },
+    { re: /\b(nop|noni|noprofile|noninteractive)\b/i, label: 'PowerShell stealth flags', weight: 15 },
+    { re: /\bmshta\b[^\n]{0,40}https?:|\bjavascript:\s*(eval|window)/i, label: 'Remote HTA / script URL execution', weight: 30 }
   ];
 
   const CLICKFIX_PROMPT_PATTERNS = [
@@ -73,7 +89,12 @@
     { re: /verify\s+(you\s+are|you're)\s+(a\s+)?human/i, label: 'Fake CAPTCHA verification phrasing', weight: 15 },
     { re: /i\s*am\s*not\s*a\s*robot/i, label: 'CAPTCHA lure combined with shell steps', weight: 10 },
     { re: /open\s+(terminal|command\s+prompt|powershell|run\s+dialog)/i, label: 'Asks user to open system terminal/Run dialog', weight: 30 },
-    { re: /copy\s+(and\s+)?paste\s+(the\s+)?(command|verification|code|fix)/i, label: 'Asks user to paste a verification command', weight: 25 }
+    { re: /copy\s+(and\s+)?paste\s+(the\s+)?(command|verification|code|fix)/i, label: 'Asks user to paste a verification command', weight: 25 },
+    { re: /win(dows)?(\s+key)?\s*\+\s*x\b/i, label: 'Instructs opening the Windows power menu (Win+X)', weight: 30 },
+    { re: /paste\s+(it\s+)?(in|into)\s+(the\s+)?(run|terminal|command\s+prompt|powershell|search)/i, label: 'Tells user to paste into Run/Terminal', weight: 30 },
+    { re: /to\s+(prove|verify|confirm)\s+(that\s+)?you('re|\s+are)\s+(not\s+a\s+robot|human)/i, label: 'Human-verification lure', weight: 15 },
+    { re: /(fix|resolve)\s+(this|the)\s+(issue|error|problem)\s+(by|using)\s+(running|pasting|executing)/i, label: 'Fake-error "fix" lure', weight: 25 },
+    { re: /ctrl\s*\+\s*shift\s*\+\s*(enter|esc)/i, label: 'Instructs elevated shell shortcut', weight: 20 }
   ];
 
   const SEVERITY_LEVELS = {
@@ -146,7 +167,7 @@
     for (const entry of maliciousDomains) {
       const dom = normalizeHost(typeof entry === 'string' ? entry : (entry && entry.domain));
       if (dom && !map.has(dom)) {
-        map.set(dom, typeof entry === 'object' ? entry : { domain: dom, source: 'Offline Threat List' });
+        map.set(dom, typeof entry === 'object' ? entry : { domain: dom, source: 'Offline URLhaus-format list' });
       }
     }
     return map;
@@ -359,7 +380,7 @@
   }
 
   // Real, well-known sites that look similar to a protected domain (e.g. cython.org vs python.org).
-  const KNOWN_LEGIT_LOOKALIKES = ['cython.org', 'gitlab.com', 'mygoogle.com'];
+  const KNOWN_LEGIT_LOOKALIKES = ['cython.org', 'jython.org', 'pypy.org', 'gitlab.com', 'mygoogle.com', 'gitea.com', 'bitbucket.org', 'codeberg.org', 'kaggle.io', 'notion.so'];
 
   /**
    * Checks a hostname against protected domains for typosquatting and homoglyph attacks.
@@ -423,8 +444,9 @@
         }
 
         // Small edit distance typosquatting
+        // Only compare edit distance for names long enough to avoid false positives (e.g. "zoom" vs "room")
         const maxDist = legitCore.length >= 8 ? 2 : 1;
-        const dist = levenshtein(hostFolded, legitFolded);
+        const dist = legitCore.length >= 6 ? levenshtein(hostFolded, legitFolded) : Infinity;
         if (dist > 0 && dist <= maxDist && Math.abs(hostFolded.length - legitFolded.length) <= 1) {
           return {
             type: 'typosquat',
@@ -848,10 +870,16 @@
     } else if (head.length >= 2 && head[0] === 0x23 && head[1] === 0x21) {
       detectedType = 'Shell / Script File (#!)';
       isExecutableHeader = true;
+    } else if (head.length >= 8 && head[0] === 0x4C && head[1] === 0x00 && head[2] === 0x00 && head[3] === 0x00 && head[4] === 0x01 && head[5] === 0x14 && head[6] === 0x02 && head[7] === 0x00) {
+      detectedType = 'Windows Shortcut (LNK)';
+      isExecutableHeader = true;
     } else if (head.length >= 5 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46 && head[4] === 0x2D) {
       detectedType = 'Authentic PDF Document (%PDF-)';
     } else if (head.length >= 4 && head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04) {
       detectedType = 'ZIP / Office OpenXML Container (PK)';
+      isArchiveHeader = true;
+    } else if (head.length >= 4 && ((head[0] === 0x52 && head[1] === 0x61 && head[2] === 0x72 && head[3] === 0x21) || (head[0] === 0x37 && head[1] === 0x7A && head[2] === 0xBC && head[3] === 0xAF))) {
+      detectedType = 'RAR / 7-Zip Archive';
       isArchiveHeader = true;
     } else if (head.length >= 4 && head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4E && head[3] === 0x47) {
       detectedType = 'PNG Image';

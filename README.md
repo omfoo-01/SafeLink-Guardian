@@ -33,7 +33,7 @@ You can also **right-click any link** on any webpage (WhatsApp Web, Gmail, Disco
 |---|---|---|
 | **Layer 1 — URL & DOM Check** | Typosquatting, homoglyphs, punycode, shorteners, `blob:` unwrapping, hidden clickjacking overlays, fake competing download buttons, double extensions (`.pdf.exe`), space-before-dot tricks, RTLO spoofing, MIME mismatches, and on-device **magic-byte header inspection** | `src/core/analyzer.js`, `src/content/content-script.js` |
 | **Layer 2 — Anti-ClickFix Guard** | Intercepts sneaky programmatic clipboard writes (`writeText`, `write([ClipboardItem])`, `execCommand('copy')`, `copy` events) paired with ClickFix / fake CAPTCHA instructions without breaking normal copy/paste, plus debounced SPA scanning | `src/content/clickfix-main.js`, `src/content/content-script.js` |
-| **Layer 3 — Offline Threat Lists** | Bundled URLhaus-compatible threat list (`data/threat-lists.json`) with $O(1)$ `Set`/`Map` domain indexing + local JSON/CSV import (up to 25,000 domains) — zero external API calls | `data/threat-lists.json`, `src/background/service-worker.js` |
+| **Layer 3 — Offline Threat Lists** | Bundled threat list (`data/threat-lists.json`): ~21,000 malware domains/IPs from a cleaned snapshot of the public URLhaus feed, plus safe demo entries, with $O(1)$ `Set`/`Map` domain indexing + local JSON/CSV import (up to 25,000 more) — zero external API calls | `data/threat-lists.json`, `src/background/service-worker.js` |
 | **Pre-Launch Download Guard** | Inspects downloads on-device via `chrome.downloads.onCreated` & `onDeterminingFilename`, pauses high-risk downloads, and shows explainable warnings with safe choices | `src/background/service-worker.js`, `src/warning/*` |
 | **Trusted Learning Sources** | One-click access to **NPTEL**, **SWAYAM**, **OpenStax**, **NDLI**, **MIT OpenCourseWare**, and **arXiv** | `data/trusted-sources.json`, `src/popup/*`, `src/warning/*` |
 | **Opt-In Deep Scan (Default OFF)** | Computes SHA-256 strictly on-device via Web Crypto API and checks only the **5-character k-anonymity hash prefix** | `src/core/analyzer.js`, `src/popup/*`, `src/background/service-worker.js` |
@@ -49,7 +49,11 @@ You can also **right-click any link** on any webpage (WhatsApp Web, Gmail, Disco
 
 ## Updating the Offline Threat List (Optional)
 
-You can expand offline coverage anytime with zero coding:
+**Developer refresh (recommended):** run `node scripts/update-threat-list.js` (Node 18+). It downloads the current public URLhaus-derived domain list, removes private/LAN IPs, protected sites and big shared platforms, and rewrites `data/threat-lists.json`. Then reload the extension. The extension itself never downloads anything.
+
+**No-code import:**
+
+You can also expand offline coverage anytime with zero coding:
 1. Download an official offline URLhaus CSV/JSON feed or plain-text domain list.
 2. Open the SafeLink popup → **More** tab → **Import JSON / CSV**.
 3. The list is parsed and stored locally inside `chrome.storage.local`.
@@ -61,8 +65,8 @@ safelink-guardian-v2/
 ├── manifest.json                 # Manifest V3 config
 ├── icons/                        # Shield PNG icons (16, 48, 128)
 ├── data/
-│   ├── threat-lists.json         # Bundled offline URLhaus-format feed (safe demo entries)
-│   └── trusted-sources.json      # NPTEL, SWAYAM, OpenStax, NDLI, protected & shortener lists
+│   ├── threat-lists.json         # Bundled offline URLhaus-format feed (demo entries + cleaned public snapshot)
+│   └── trusted-sources.json      # 50+ trusted learning/official-download sources, protected & shortener lists
 ├── src/
 │   ├── core/analyzer.js          # Shared offline threat engine
 │   ├── background/service-worker.js
@@ -73,9 +77,17 @@ safelink-guardian-v2/
 │   ├── warning/                  # Pre-launch download warning page
 │   └── shared/theme.css          # Shared visual design tokens
 ├── demo/test-lab.html            # Safe interactive demo sandbox
-├── scripts/generate-icons.ps1    # Reproducible icon generator
+├── scripts/
+│   ├── generate-icons.ps1        # Reproducible icon generator
+│   └── update-threat-list.js     # Refreshes the bundled threat list from the public URLhaus feed
 └── tests/analyzer.test.js        # Unit tests (optional: node --test tests/analyzer.test.js)
 ```
+
+## Data sources & limits
+
+- Malware domains: [URLhaus](https://urlhaus.abuse.ch/) by abuse.ch (CC0), via the public `urlhaus-filter` mirror. Not endorsed by abuse.ch.
+- The bundled snapshot is a point in time. Malware domains change daily and some entries get reused, so refresh before demos and treat matches as strong warnings, not proof.
+- Offline lists only know *known* bad hosts; typosquat/ClickFix/disguised-file checks cover unknown ones. False positives and misses are possible, so always keep browser and OS protection on.
 
 ## License
 
