@@ -669,12 +669,19 @@
     return { ok: true, elementsChecked: document.querySelectorAll('*').length, issues };
   }
 
+  function isSensitiveFormField(el) {
+    const type = String(el.type || '').toLowerCase();
+    const metadata = String(el.autocomplete || '') + ' ' + String(el.name || '') + ' ' + String(el.id || '');
+    return ['hidden', 'password', 'file', 'submit', 'button', 'reset', 'image'].includes(type) ||
+      /password|one-time-code|cc[-_]|credit[-_]?card|card[-_]?number|cardnum|cvc|cvv|iban|account[-_]?number|routing[-_]?number/i.test(metadata);
+  }
+
   function inspectForms() {
     const fields = Array.from(document.querySelectorAll('input,select,textarea'))
       .filter(el => {
         const style = getComputedStyle(el);
         return style.display !== 'none' && style.visibility !== 'hidden' &&
-          !el.disabled && !el.readOnly && !['hidden','password','file','submit','button','reset','image'].includes(String(el.type || '').toLowerCase());
+          !el.disabled && !el.readOnly && !isSensitiveFormField(el);
       });
     return {
       ok: true,
@@ -701,9 +708,7 @@
       const type = String(el.type || '').toLowerCase();
       const style = getComputedStyle(el);
       return style.display !== 'none' && style.visibility !== 'hidden' &&
-        !el.disabled && !el.readOnly &&
-        !['hidden','password','file','submit','button','reset','image'].includes(type) &&
-        !/^(cc-|credit-card|cardnumber|cvc|cvv|iban|accountnumber)/i.test(String(el.autocomplete || el.name || ''));
+        !el.disabled && !el.readOnly && !isSensitiveFormField(el);
     });
     const radioGroups = new Set();
     const changes = [];
