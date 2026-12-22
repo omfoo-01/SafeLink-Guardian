@@ -87,6 +87,7 @@
       const includeDiagnostics = $('includeDiagnostics').checked;
       const capture = await sendWorker({
         type: 'TOOLKIT_CAPTURE_SCREENSHOT',
+        tabId: activeTab.id,
         includeScreenshot
       });
       if (!capture.ok) throw new Error(capture.error || 'Could not capture the active tab.');
