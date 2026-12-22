@@ -41,12 +41,27 @@
     threatMeta: document.getElementById('threatMeta'),
     importListInput: document.getElementById('importListInput'),
     btnClearCustomList: document.getElementById('btnClearCustomList'),
-    importFeedback: document.getElementById('importFeedback')
+    importFeedback: document.getElementById('importFeedback'),
+    toggleRemoteThreats: document.getElementById('toggleRemoteThreats'),
+    securityApiEndpoint: document.getElementById('securityApiEndpoint'),
+    btnSaveSecurityApi: document.getElementById('btnSaveSecurityApi'),
+    securityApiFeedback: document.getElementById('securityApiFeedback'),
+    btnRunIpScan: document.getElementById('btnRunIpScan'),
+    publicIpResult: document.getElementById('publicIpResult'),
+    btnTestWebRTC: document.getElementById('btnTestWebRTC'),
+    webrtcResult: document.getElementById('webrtcResult'),
+    btnEnableWebRTCProtection: document.getElementById('btnEnableWebRTCProtection'),
+    btnRestoreWebRTC: document.getElementById('btnRestoreWebRTC'),
+    webRtcPolicyStatus: document.getElementById('webRtcPolicyStatus'),
+    btnCheckIpReputation: document.getElementById('btnCheckIpReputation'),
+    ipReputationResult: document.getElementById('ipReputationResult')
   };
 
   let activeTabId = null;
   let activeHost = '';
   let activeAllowlist = [];
+  let currentPublicIp = '';
+  let remoteChecksEnabled = false;
 
   function escapeHtml(str) {
     return String(str || '').replace(/[&<>"']/g, (ch) => ({
@@ -205,6 +220,9 @@
       els.toggleDownload.checked = Boolean(s.downloadGuard);
       els.toggleOfflineList.checked = Boolean(s.offlineListGuard);
       els.toggleDeepScan.checked = Boolean(s.deepScanOptIn);
+      remoteChecksEnabled = Boolean(s.remoteThreatChecksOptIn);
+      els.toggleRemoteThreats.checked = remoteChecksEnabled;
+      els.securityApiEndpoint.value = s.securityApiEndpoint || '';
       els.deepScanEndpoint.value = s.deepScanEndpoint || '';
       els.deepScanEndpoint.classList.toggle('hidden', !s.deepScanOptIn);
       els.modeBadge.textContent = s.deepScanOptIn ? 'Prefix Opt-In' : 'Offline Core';
@@ -298,7 +316,33 @@
       ? await sendMsg({ type: 'ANALYZE_FILENAME', filename: val })
       : await sendMsg({ type: 'ANALYZE_URL', url: val });
     if (res && res.ok) {
-      renderAnalysisBox(els.urlResult, res.result);
+      let extraHtml = '';
+      if (remoteChecksEnabled) {
+        const remote = await sendMsg({ type: 'REMOTE_URL_REPUTATION', url: val });
+        if (remote && remote.ok && remote.result) {
+          const data = remote.result;
+          if (data.confirmedThreat) {
+            res.result.score = 100;
+            res.result.severity = 'critical';
+            res.result.severityLabel = 'Confirmed database match';
+            res.result.reasons = Array.isArray(res.result.reasons) ? res.result.reasons : [];
+            res.result.reasons.unshift({
+              code: 'REMOTE_CONFIRMED_THREAT',
+              layer: 'Online Threat Intelligence',
+              title: 'Known threat database match',
+              detail: 'Google Safe Browsing reported: ' + ((data.threatTypes || []).join(', ') || 'unsafe URL category') + '.',
+              points: 0
+            });
+          }
+          extraHtml = '<p style="margin:5px 0 0;">Online check: <strong>' +
+            escapeHtml(data.confirmedThreat ? 'Known threat match' : 'No known match returned') +
+            '</strong> (Google Safe Browsing). This is not a guarantee that the site is safe.</p>';
+        } else {
+          extraHtml = '<p style="margin:5px 0 0;">Online check unavailable: ' +
+            escapeHtml((remote && remote.error) || 'Security API did not respond') + '</p>';
+        }
+      }
+      renderAnalysisBox(els.urlResult, res.result, extraHtml);
     }
   }
 
@@ -420,6 +464,251 @@
     els.importFeedback.textContent = 'Custom imported entries cleared; bundled list remains active.';
     loadState();
   });
+
+
+  function setResult(el, text, severity) {
+    el.classList.remove('hidden');
+    el.className = 'result-box sev-' + (severity || 'safe');
+    el.textContent = text;
+  }
+
+  function askForOriginPermission(pattern, callback) {
+    chrome.permissions.request({ origins: [pattern] }, callback);
+  }
+
+  els.btnSaveSecurityApi.addEventListener('click', () => {
+    const raw = els.securityApiEndpoint.value.trim();
+    const enabled = els.toggleRemoteThreats.checked;
+    let endpoint = '';
+    if (raw) {
+      try {
+        const parsed = new URL(raw);
+        const localHttp = parsed.protocol === 'http:' &&
+          (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+        if ((parsed.protocol !== 'https:' && !localHttp) ||
+            parsed.username || parsed.password ||
+            (parsed.pathname !== '/' && parsed.pathname !== '') ||
+            parsed.search || parsed.hash) {
+          throw new Error('Use an HTTPS API origin (HTTP only for localhost development).');
+        }
+        endpoint = parsed.origin;
+      } catch (err) {
+        els.securityApiFeedback.textContent = err.message || 'Enter a valid API origin.';
+        return;
+      }
+    }
+    if (enabled && !endpoint) {
+      els.securityApiFeedback.textContent = 'Enter your security API origin before enabling online checks.';
+      return;
+    }
+    const save = () => {
+      sendMsg({
+        type: 'UPDATE_SETTINGS',
+        settings: {
+          securityApiEndpoint: endpoint,
+          remoteThreatChecksOptIn: enabled
+        }
+      }).then(res => {
+        if (res && res.ok) {
+          remoteChecksEnabled = enabled;
+          els.securityApiFeedback.textContent = enabled
+            ? 'Online checks enabled. Only manual URL/IP checks use this service.'
+            : 'Online checks disabled. Offline protection remains active.';
+        } else {
+          els.securityApiFeedback.textContent = (res && res.error) || 'Could not save settings.';
+        }
+      });
+    };
+    if (!endpoint) {
+      save();
+      return;
+    }
+    const parsed = new URL(endpoint);
+    const originPattern = parsed.protocol + '//' + parsed.host + '/*';
+    askForOriginPermission(originPattern, granted => {
+      if (!granted) {
+        els.securityApiFeedback.textContent = 'Host permission was not granted. Online checks remain unavailable.';
+        return;
+      }
+      save();
+    });
+  });
+
+  els.btnRunIpScan.addEventListener('click', () => {
+    askForOriginPermission('https://api64.ipify.org/*', granted => {
+      if (!granted) {
+        setResult(els.publicIpResult, 'Permission denied. No public IP lookup was made.', 'caution');
+        return;
+      }
+      setResult(els.publicIpResult, 'Checking…', 'safe');
+      sendMsg({ type: 'GET_PUBLIC_IP' }).then(res => {
+        if (!res || !res.ok) {
+          setResult(els.publicIpResult, (res && res.error) || 'Public IP lookup failed.', 'high');
+          return;
+        }
+        currentPublicIp = res.ip;
+        els.btnCheckIpReputation.disabled = false;
+        setResult(
+          els.publicIpResult,
+          'Public IP reported by ipify: ' + currentPublicIp +
+            '\nThis is the address visible to that lookup service; it may be a VPN/proxy exit address.',
+          'safe'
+        );
+      });
+    });
+  });
+
+  els.btnTestWebRTC.addEventListener('click', async () => {
+    if (typeof RTCPeerConnection === 'undefined') {
+      setResult(els.webrtcResult, 'WebRTC diagnostics are unavailable in this browser.', 'caution');
+      return;
+    }
+    setResult(els.webrtcResult, 'Gathering ICE candidates…', 'safe');
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    });
+    const candidates = [];
+    try {
+      pc.createDataChannel('safelink-ip-test');
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await new Promise(resolve => {
+        const timeout = setTimeout(resolve, 8000);
+        pc.onicecandidate = event => {
+          if (event.candidate) {
+            const c = event.candidate;
+            const rawCandidate = String(c.candidate || '');
+            const typeMatch = rawCandidate.match(/\btyp\s+([a-z]+)/i);
+            const type = c.type || (typeMatch ? typeMatch[1].toLowerCase() : 'unknown');
+            const address = c.address || rawCandidate.trim().split(/\s+/)[4] || '';
+            if (address && type !== 'unknown') candidates.push({ address, type });
+          } else {
+            clearTimeout(timeout);
+            resolve();
+          }
+        };
+      });
+      const publicCandidates = Array.from(new Set(
+        candidates.filter(c => c.type === 'srflx').map(c => c.address)
+      ));
+      const hostCandidates = candidates.filter(c => c.type === 'host');
+      let report;
+      if (publicCandidates.length) {
+        report = 'The STUN test observed public server-reflexive candidate(s): ' +
+          publicCandidates.join(', ') +
+          '\nThis is a network address disclosed to the STUN service. It is normal WebRTC behavior on many connections; compare it with your expected VPN exit IP if you use a VPN.';
+      } else if (hostCandidates.some(c => c.address.endsWith('.local'))) {
+        report = 'Only mDNS-obfuscated host candidates were visible; no public server-reflexive address was observed during this test.';
+      } else {
+        report = 'No public server-reflexive address was observed during this test. This does not prove that every IP leak path is closed.';
+      }
+      setResult(els.webrtcResult, report, publicCandidates.length ? 'caution' : 'safe');
+    } catch (err) {
+      setResult(els.webrtcResult, 'WebRTC test failed: ' + err.message, 'high');
+    } finally {
+      pc.close();
+    }
+  });
+
+  async function readWebRTCPolicy() {
+    try {
+      const setting = chrome.privacy.network.webRTCIPHandlingPolicy;
+      if (!setting) throw new Error('Chrome WebRTC privacy control is unavailable.');
+      const value = await new Promise((resolve, reject) => {
+        setting.get({}, details => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve(details);
+        });
+      });
+      els.webRtcPolicyStatus.textContent =
+        'Current policy: ' + value.value + ' · Control: ' + value.levelOfControl;
+    } catch (err) {
+      els.webRtcPolicyStatus.textContent = err.message;
+    }
+  }
+
+  els.btnEnableWebRTCProtection.addEventListener('click', async () => {
+    try {
+      const setting = chrome.privacy.network.webRTCIPHandlingPolicy;
+      const details = await new Promise((resolve, reject) => {
+        setting.get({}, value => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve(value);
+        });
+      });
+      if (details.levelOfControl === 'not_controllable') {
+        throw new Error('This setting is controlled by browser policy or another extension.');
+      }
+      const saved = await chrome.storage.local.get('safelinkOriginalWebRTCPolicy');
+      if (!Object.prototype.hasOwnProperty.call(saved, 'safelinkOriginalWebRTCPolicy')) {
+        await chrome.storage.local.set({ safelinkOriginalWebRTCPolicy: details.value });
+      }
+      await new Promise((resolve, reject) => {
+        setting.set({ value: 'disable_non_proxied_udp' }, () => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve();
+        });
+      });
+      els.webRtcPolicyStatus.textContent =
+        'Protection enabled: non-proxied UDP is restricted. Some real-time apps may stop working.';
+      readWebRTCPolicy();
+    } catch (err) {
+      els.webRtcPolicyStatus.textContent = 'Could not enable protection: ' + err.message;
+    }
+  });
+
+  els.btnRestoreWebRTC.addEventListener('click', async () => {
+    try {
+      const saved = await chrome.storage.local.get('safelinkOriginalWebRTCPolicy');
+      if (!Object.prototype.hasOwnProperty.call(saved, 'safelinkOriginalWebRTCPolicy')) {
+        els.webRtcPolicyStatus.textContent = 'No saved previous WebRTC policy is available.';
+        return;
+      }
+      const setting = chrome.privacy.network.webRTCIPHandlingPolicy;
+      await new Promise((resolve, reject) => {
+        setting.set({ value: saved.safelinkOriginalWebRTCPolicy }, () => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve();
+        });
+      });
+      await chrome.storage.local.remove('safelinkOriginalWebRTCPolicy');
+      els.webRtcPolicyStatus.textContent = 'Previous WebRTC policy restored.';
+      readWebRTCPolicy();
+    } catch (err) {
+      els.webRtcPolicyStatus.textContent = 'Could not restore policy: ' + err.message;
+    }
+  });
+
+  els.btnCheckIpReputation.addEventListener('click', async () => {
+    if (!currentPublicIp) {
+      setResult(els.ipReputationResult, 'Run the public IP check first.', 'caution');
+      return;
+    }
+    if (!remoteChecksEnabled) {
+      setResult(els.ipReputationResult, 'Enable Online Checks and configure your security API in the More tab first.', 'caution');
+      return;
+    }
+    setResult(els.ipReputationResult, 'Checking IP reputation…', 'safe');
+    const res = await sendMsg({ type: 'REMOTE_IP_REPUTATION', ip: currentPublicIp });
+    if (!res || !res.ok || !res.result) {
+      setResult(els.ipReputationResult, (res && res.error) || 'IP reputation service unavailable.', 'high');
+      return;
+    }
+    const d = res.result;
+    const score = Number(d.abuseConfidenceScore);
+    const level = score >= 75 ? 'High reported abuse' : score >= 25 ? 'Moderate reported abuse' : 'Low reported abuse';
+    setResult(
+      els.ipReputationResult,
+      'Abuse confidence: ' + score + '% · ' + level +
+        '\nReports: ' + (d.totalReports ?? 'Unknown') +
+        '\nCountry: ' + (d.countryCode || 'Unknown') +
+        '\nISP: ' + (d.isp || 'Unknown') +
+        '\nLast reported: ' + (d.lastReportedAt || 'Not reported'),
+      score >= 75 ? 'high' : score >= 25 ? 'caution' : 'safe'
+    );
+  });
+
+  readWebRTCPolicy();
 
   loadState();
 })();
