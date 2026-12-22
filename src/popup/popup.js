@@ -19,6 +19,10 @@
     toggleClickFix: document.getElementById('toggleClickFix'),
     toggleDownload: document.getElementById('toggleDownload'),
     toggleOfflineList: document.getElementById('toggleOfflineList'),
+    toggleAdBlock: document.getElementById('toggleAdBlock'),
+    toggleSiteShield: document.getElementById('toggleSiteShield'),
+    siteShieldHost: document.getElementById('siteShieldHost'),
+    adBlockStatus: document.getElementById('adBlockStatus'),
     toggleDeepScan: document.getElementById('toggleDeepScan'),
     deepScanEndpoint: document.getElementById('deepScanEndpoint'),
     btnRescan: document.getElementById('btnRescan'),
@@ -242,7 +246,30 @@
     if (tabRes && tabRes.ok) {
       activeTabId = tabRes.tabId;
       renderPageReport(tabRes.report, tabRes.url);
+      await loadAdBlockState(tabRes.url);
+    } else {
+      await loadAdBlockState('');
     }
+  }
+
+  async function loadAdBlockState(tabUrl) {
+    let host = '';
+    try {
+      const parsed = new URL(tabUrl || '');
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') host = parsed.hostname;
+    } catch (_) {}
+    const state = await sendMsg({ type: 'GET_ADBLOCK_STATE', host });
+    if (!state || !state.ok) {
+      els.adBlockStatus.textContent = (state && state.error) || 'Could not read Shields state.';
+      return;
+    }
+    els.toggleAdBlock.checked = Boolean(state.enabled);
+    els.toggleSiteShield.disabled = !host;
+    els.toggleSiteShield.checked = Boolean(state.siteShieldEnabled);
+    els.siteShieldHost.textContent = host || 'Open a website to manage its protection';
+    els.adBlockStatus.textContent = state.enabled
+      ? 'Protection is active. Known third-party ad and tracker requests are filtered locally.'
+      : 'Ad and tracker blocking is paused globally.';
   }
 
   async function saveSetting(patch) {
@@ -257,6 +284,37 @@
   els.toggleClickFix.addEventListener('change', () => saveSetting({ antiClickFixGuard: els.toggleClickFix.checked }));
   els.toggleDownload.addEventListener('change', () => saveSetting({ downloadGuard: els.toggleDownload.checked }));
   els.toggleOfflineList.addEventListener('change', () => saveSetting({ offlineListGuard: els.toggleOfflineList.checked }));
+
+  els.toggleAdBlock.addEventListener('change', async () => {
+    const enabled = els.toggleAdBlock.checked;
+    els.toggleAdBlock.disabled = true;
+    const result = await sendMsg({ type: 'SET_ADBLOCK_ENABLED', enabled });
+    els.toggleAdBlock.disabled = false;
+    if (!result || !result.ok) {
+      els.toggleAdBlock.checked = !enabled;
+      els.adBlockStatus.textContent = (result && result.error) || 'Could not update ad blocking.';
+      return;
+    }
+    await loadAdBlockState((await sendMsg({ type: 'GET_TAB_REPORT' })).url || '');
+  });
+
+  els.toggleSiteShield.addEventListener('change', async () => {
+    const enabled = els.toggleSiteShield.checked;
+    const host = els.siteShieldHost.textContent;
+    if (!host || host.startsWith('Open a website')) return;
+    els.toggleSiteShield.disabled = true;
+    const result = await sendMsg({ type: 'SET_SITE_SHIELD', host, enabled });
+    els.toggleSiteShield.disabled = false;
+    if (!result || !result.ok) {
+      els.toggleSiteShield.checked = !enabled;
+      els.adBlockStatus.textContent = (result && result.error) || 'Could not update this website setting.';
+      return;
+    }
+    els.adBlockStatus.textContent = enabled
+      ? 'Shields enabled for ' + host + '. Reload the page to apply consistently.'
+      : 'Shields paused for ' + host + '. Reload the page to apply consistently.';
+  });
+
   els.toggleDeepScan.addEventListener('change', () => {
     const on = els.toggleDeepScan.checked;
     els.deepScanEndpoint.classList.toggle('hidden', !on);
