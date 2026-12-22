@@ -36,6 +36,14 @@ test('QA toolkit and diagnostics files are included', () => {
   }
 });
 
+test('Ad and tracker ruleset is declared and enabled by default', () => {
+  assert.ok((manifest.permissions || []).includes('declarativeNetRequest'));
+  const ruleset = manifest.declarative_net_request?.rule_resources?.find(item => item.id === 'safelink_ads_trackers');
+  assert.ok(ruleset, 'ad/tracker ruleset should be declared');
+  assert.equal(ruleset.enabled, true);
+  assert.ok(fs.existsSync(path.join(root, ruleset.path)), 'ad/tracker rules file should exist');
+});
+
 test('Sensitive site permissions are optional, not required at install', () => {
   assert.ok((manifest.optional_permissions || []).includes('cookies'));
   assert.ok((manifest.optional_permissions || []).includes('browsingData'));
