@@ -1,0 +1,44 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..');
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+
+test('Manifest V3 references existing extension assets', () => {
+  assert.equal(manifest.manifest_version, 3);
+  const paths = [
+    manifest.action?.default_popup,
+    manifest.background?.service_worker,
+    ...Object.values(manifest.icons || {}),
+    ...((manifest.action && Object.values(manifest.action.default_icon || {})) || [])
+  ].filter(Boolean);
+  for (const entry of manifest.content_scripts || []) {
+    paths.push(...(entry.js || []), ...(entry.css || []));
+  }
+  for (const resource of paths) {
+    assert.ok(fs.existsSync(path.join(root, resource)), 'missing manifest asset: ' + resource);
+  }
+});
+
+test('QA toolkit and diagnostics files are included', () => {
+  for (const file of [
+    'src/toolkit/toolkit.html',
+    'src/toolkit/toolkit.css',
+    'src/toolkit/toolkit.js',
+    'src/content/diagnostics-main.js',
+    'src/content/content-script.js'
+  ]) {
+    assert.ok(fs.existsSync(path.join(root, file)), 'missing QA toolkit file: ' + file);
+  }
+});
+
+test('Sensitive site permissions are optional, not required at install', () => {
+  assert.ok((manifest.optional_permissions || []).includes('cookies'));
+  assert.ok((manifest.optional_permissions || []).includes('browsingData'));
+  assert.ok(!(manifest.permissions || []).includes('cookies'));
+  assert.ok(!(manifest.permissions || []).includes('browsingData'));
+});

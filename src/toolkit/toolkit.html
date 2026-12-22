@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SafeLink Guardian — Testing Toolkit</title>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="toolkit.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../popup/popup.html">
+      <img src="../../icons/icon-48.png" width="30" height="30" alt="">
+      <span><strong>SafeLink Guardian</strong><small>Free Testing Toolkit</small></span>
+    </a>
+    <div class="top-actions">
+      <span id="activeSite" class="site-chip">Detecting active tab…</span>
+      <button class="btn btn-outline" id="refreshContext">Refresh</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="Testing tools">
+      <p class="nav-label">TESTING WORKSPACE</p>
+      <button class="nav-item active" data-panel="bug"><span>▣</span> Bug Capture</button>
+      <button class="nav-item" data-panel="responsive"><span>▯</span> Responsive</button>
+      <button class="nav-item" data-panel="accessibility"><span>◉</span> Accessibility</button>
+      <button class="nav-item" data-panel="forms"><span>▤</span> Form Test Data</button>
+      <button class="nav-item" data-panel="visual"><span>▧</span> Visual Overlay</button>
+      <button class="nav-item" data-panel="cookies"><span>◌</span> Cookies & Cache</button>
+      <button class="nav-item" data-panel="json"><span>{ }</span> JSON Formatter</button>
+      <button class="nav-item" data-panel="api"><span>⇄</span> API Workbench</button>
+      <button class="nav-item" data-panel="security"><span>⛨</span> Security Checks</button>
+      <div class="sidebar-foot">Local-first tools · No account required</div>
+    </aside>
+
+    <main class="workspace">
+      <section class="panel active" id="panel-bug">
+        <div class="page-heading"><div><p class="eyebrow">REPORTING & DEBUGGING</p><h1>Bug Capture</h1><p>Capture the current page, browser details and diagnostic events into a shareable report.</p></div><span class="pill">Local export</span></div>
+        <div class="card">
+          <label for="bugDescription">What went wrong?</label>
+          <textarea id="bugDescription" rows="3" placeholder="Describe the issue and what you expected to happen…"></textarea>
+          <div class="check-row"><label><input type="checkbox" id="includeScreenshot" checked> Include screenshot</label><label><input type="checkbox" id="includeDiagnostics" checked> Include console and page diagnostics</label></div>
+          <button class="btn btn-primary" id="captureBug">Capture bug report</button>
+          <p class="hint">The screenshot may contain personal or confidential information visible on the page. Review it before sharing.</p>
+          <div id="bugStatus" class="status" role="status"></div>
+        </div>
+        <div class="card">
+          <h2>What gets captured</h2>
+          <div class="feature-list"><span>Page URL and title</span><span>Timestamp and browser details</span><span>Viewport dimensions</span><span>Console errors and warnings (since page load)</span><span>Resource loading errors (where observable)</span><span>Screenshot (optional)</span></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-responsive">
+        <div class="page-heading"><div><p class="eyebrow">LAYOUT QA</p><h1>Responsive Testing</h1><p>Open the current page in separate test windows at common device dimensions.</p></div><span class="pill">No cloud required</span></div>
+        <div class="notice">Browser window dimensions include browser UI and operating-system borders. Always verify the actual CSS viewport using the measurement shown on the tested page.</div>
+        <div class="card">
+          <div class="device-grid" id="deviceGrid">
+            <button class="device" data-width="375" data-height="812"><strong>Phone</strong><span>375 × 812</span></button>
+            <button class="device" data-width="390" data-height="844"><strong>Large phone</strong><span>390 × 844</span></button>
+            <button class="device" data-width="768" data-height="1024"><strong>Tablet</strong><span>768 × 1024</span></button>
+            <button class="device" data-width="1024" data-height="768"><strong>Small laptop</strong><span>1024 × 768</span></button>
+            <button class="device" data-width="1366" data-height="900"><strong>Desktop</strong><span>1366 × 900</span></button>
+            <button class="device" data-width="1920" data-height="1080"><strong>Full HD</strong><span>1920 × 1080</span></button>
+          </div>
+          <div class="custom-size"><label>Width <input type="number" id="customWidth" min="320" max="3840" value="1280"></label><label>Height <input type="number" id="customHeight" min="320" max="2160" value="800"></label><button class="btn btn-primary" id="openCustomSize">Open custom size</button></div>
+          <p id="responsiveStatus" class="status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-accessibility">
+        <div class="page-heading"><div><p class="eyebrow">QUALITY & INCLUSION</p><h1>Accessibility & Page QA</h1><p>Run quick local checks for common accessibility and markup problems.</p></div><span class="pill">On-device scan</span></div>
+        <div class="card">
+          <button class="btn btn-primary" id="runA11y">Scan current page</button>
+          <button class="btn btn-outline" id="generateChecklist">Generate smoke-test checklist</button>
+          <button class="btn btn-outline" id="auditLinks">Audit links</button>
+          <div id="a11ySummary" class="summary-grid"></div>
+          <div id="a11yResults" class="issue-list"></div>
+          <div id="checklistResults"></div>
+          <div id="linkAuditResults" class="issue-list"></div>
+        </div>
+        <p class="hint">This is a lightweight heuristic scan, not a full WCAG conformance audit. It does not replace keyboard, screen-reader, manual contrast or assistive-technology testing.</p>
+      </section>
+
+      <section class="panel" id="panel-forms">
+        <div class="page-heading"><div><p class="eyebrow">FUNCTIONAL TESTING</p><h1>Form Test Data</h1><p>Generate synthetic values for form fields without using personal information.</p></div><span class="pill">No AI or upload</span></div>
+        <div class="card">
+          <p class="hint">This tool skips password, file, hidden, payment and submit fields. It never submits the form. Test values are synthetic examples only.</p>
+          <div class="button-row">
+            <label for="formProfile">Test profile</label>
+            <select id="formProfile"><option value="valid">Valid sample data</option><option value="edge">Validation edge cases</option></select>
+            <button class="btn btn-outline" id="inspectForms">Inspect forms</button>
+            <button class="btn btn-primary" id="fillTestData">Fill safe fields</button>
+          </div>
+          <div id="formSummary" class="summary-grid"></div>
+          <div id="formStatus" class="status" role="status"></div>
+          <div id="formFieldResults" class="issue-list"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-visual">
+        <div class="page-heading"><div><p class="eyebrow">VISUAL QA</p><h1>Visual Overlay</h1><p>Place a design screenshot over the live page to compare layout alignment.</p></div><span class="pill">Local image</span></div>
+        <div class="card">
+          <label for="overlayFile">Choose a reference image (PNG, JPG or WebP)</label>
+          <input type="file" id="overlayFile" accept="image/png,image/jpeg,image/webp">
+          <label for="overlayOpacity">Overlay opacity <output id="opacityValue">40%</output></label>
+          <input type="range" id="overlayOpacity" min="10" max="90" value="40">
+          <div class="button-row"><button class="btn btn-primary" id="applyOverlay" disabled>Show overlay on page</button><button class="btn btn-outline" id="removeOverlay">Remove overlay</button></div>
+          <p id="overlayStatus" class="status" role="status"></p>
+          <p class="hint">The image is sent only to the active tab in your browser. Maximum image size: 5 MB.</p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-cookies">
+        <div class="page-heading"><div><p class="eyebrow">SITE STORAGE</p><h1>Cookies & Cache</h1><p>Inspect cookies for the current site and clear browser caches after explicit permission.</p></div><span class="pill">Permission gated</span></div>
+        <div class="notice warning">Cookie deletion and cache clearing can sign you out or remove site data. These actions affect the current site only and require your approval.</div>
+        <div class="card">
+          <h2>Cookie manager</h2>
+          <button class="btn btn-primary" id="loadCookies">Load current-site cookies</button>
+          <button class="btn btn-danger" id="clearCookies">Delete all current-site cookies</button>
+          <div id="cookieResults" class="data-list"></div>
+        </div>
+        <div class="card">
+          <h2>Cache manager</h2>
+          <p>Clear this origin's Cache Storage entries and/or its browser HTTP cache.</p>
+          <div class="button-row"><button class="btn btn-outline" id="clearCacheStorage">Clear Cache Storage</button><button class="btn btn-outline" id="clearHttpCache">Clear HTTP cache</button></div>
+          <p id="cacheStatus" class="status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-json">
+        <div class="page-heading"><div><p class="eyebrow">DEVELOPER UTILITY</p><h1>JSON Formatter</h1><p>Format, minify and validate JSON directly in your browser.</p></div><span class="pill">Private · Local</span></div>
+        <div class="card">
+          <label for="jsonInput">JSON input</label>
+          <textarea id="jsonInput" class="code-input" rows="13" spellcheck="false" placeholder='{"hello":"world"}'></textarea>
+          <div class="button-row"><button class="btn btn-primary" id="formatJson">Format</button><button class="btn btn-outline" id="minifyJson">Minify</button><button class="btn btn-outline" id="validateJson">Validate</button><button class="btn btn-outline" id="copyJson">Copy output</button></div>
+          <label for="jsonOutput">Output</label>
+          <textarea id="jsonOutput" class="code-input" rows="13" readonly spellcheck="false"></textarea>
+          <p id="jsonStatus" class="status" role="status"></p>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-api">
+        <div class="page-heading"><div><p class="eyebrow">REQUEST TESTING</p><h1>API Workbench</h1><p>Send simple HTTP requests, inspect status, headers and response bodies.</p></div><span class="pill">Browser CORS rules apply</span></div>
+        <div class="card">
+          <div class="request-row"><select id="apiMethod"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select><input id="apiUrl" type="url" placeholder="https://api.example.com/endpoint"></div>
+          <label for="apiHeaders">Request headers (JSON object)</label><textarea id="apiHeaders" rows="4" class="code-input" spellcheck="false">{}</textarea>
+          <label for="apiBody">Request body</label><textarea id="apiBody" rows="5" class="code-input" spellcheck="false" placeholder='{"key":"value"}'></textarea>
+          <button class="btn btn-primary" id="sendApiRequest">Send request</button>
+          <p class="hint">Requests run from this page. Cross-origin APIs must allow your extension origin with CORS. Never paste production secrets into a shared report.</p>
+          <div id="apiStatus" class="status" role="status"></div>
+          <pre id="apiResponse" class="response"></pre>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-security">
+        <div class="page-heading"><div><p class="eyebrow">SAFE BROWSING</p><h1>Security Checks</h1><p>Open the existing SafeLink Guardian security dashboard and run local or configured reputation checks.</p></div><span class="pill">Existing protection</span></div>
+        <div class="card"><p>URL reputation, file inspection, download protection, ClickFix defense and IP privacy remain part of SafeLink Guardian.</p><button class="btn btn-primary" id="openSecurityDashboard">Open Security Dashboard</button></div>
+      </section>
+    </main>
+  </div>
+  <script src="toolkit.js"></script>
+</body>
+</html>

@@ -520,6 +520,127 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
 
+    if (type === 'TOOLKIT_CAPTURE_SCREENSHOT') {
+      try {
+        const requestedTabId = Number(message.tabId);
+        const target = Number.isInteger(requestedTabId) && requestedTabId >= 0
+          ? await chrome.tabs.get(requestedTabId)
+          : (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+        if (!target || !/^https?:\/\//i.test(target.url || '')) {
+          throw new Error('Choose an open HTTP/HTTPS website first.');
+        }
+        let screenshot = null;
+        const toolkitTabId = sender.tab && sender.tab.id;
+        if (message.includeScreenshot) {
+          // captureVisibleTab captures the active tab in a window, not an arbitrary tab.
+          // Temporarily activate the selected site, capture it, then restore the toolkit tab.
+          await chrome.tabs.update(target.id, { active: true });
+          await new Promise(resolve => setTimeout(resolve, 180));
+          try {
+            screenshot = await chrome.tabs.captureVisibleTab(target.windowId, { format: 'png' });
+          } finally {
+            if (typeof toolkitTabId === 'number') {
+              try { await chrome.tabs.update(toolkitTabId, { active: true }); } catch (_) {}
+            }
+          }
+        }
+        sendResponse({
+          ok: true,
+          tabId: target.id,
+          url: target.url,
+          title: target.title || '',
+          screenshot
+        });
+      } catch (error) {
+        sendResponse({ ok: false, error: error.message || 'Screenshot capture failed.' });
+      }
+      return;
+    }
+
+    if (type === 'TOOLKIT_GET_COOKIES') {
+      try {
+        const site = new URL(String(message.origin || ''));
+        if (!['http:', 'https:'].includes(site.protocol) || site.origin !== message.origin) {
+          throw new Error('Invalid site origin.');
+        }
+        const pattern = site.origin + '/*';
+        const granted = await chrome.permissions.contains({
+          permissions: ['cookies'],
+          origins: [pattern]
+        });
+        if (!granted) throw new Error('Grant cookies permission for this site first.');
+        const cookies = await chrome.cookies.getAll({ domain: site.hostname });
+        sendResponse({
+          ok: true,
+          cookies: cookies.map(cookie => ({
+            name: cookie.name,
+            domain: cookie.domain,
+            path: cookie.path,
+            secure: cookie.secure,
+            httpOnly: cookie.httpOnly,
+            sameSite: cookie.sameSite,
+            session: cookie.session,
+            expirationDate: cookie.expirationDate,
+            storeId: cookie.storeId
+          }))
+        });
+      } catch (error) {
+        sendResponse({ ok: false, error: error.message || 'Could not read site cookies.' });
+      }
+      return;
+    }
+
+    if (type === 'TOOLKIT_REMOVE_COOKIE' || type === 'TOOLKIT_CLEAR_COOKIES') {
+      try {
+        const site = new URL(String(message.origin || (message.cookie && message.cookie.origin) || ''));
+        if (!['http:', 'https:'].includes(site.protocol)) throw new Error('Invalid site origin.');
+        const granted = await chrome.permissions.contains({
+          permissions: ['cookies'],
+          origins: [site.origin + '/*']
+        });
+        if (!granted) throw new Error('Grant cookies permission for this site first.');
+        const allCookies = await chrome.cookies.getAll({ domain: site.hostname });
+        const requested = type === 'TOOLKIT_CLEAR_COOKIES'
+          ? allCookies
+          : allCookies.filter(cookie =>
+              cookie.name === message.cookie?.name &&
+              cookie.domain === message.cookie?.domain &&
+              cookie.path === message.cookie?.path &&
+              cookie.storeId === message.cookie?.storeId
+            );
+        let deleted = 0;
+        for (const cookie of requested) {
+          const domain = String(cookie.domain || site.hostname).replace(/^\./, '');
+          const cookieUrl = (cookie.secure ? 'https://' : 'http://') + domain + (cookie.path || '/');
+          const removed = await chrome.cookies.remove({
+            url: cookieUrl,
+            name: cookie.name,
+            storeId: cookie.storeId
+          });
+          if (removed) deleted += 1;
+        }
+        sendResponse({ ok: true, deleted });
+      } catch (error) {
+        sendResponse({ ok: false, error: error.message || 'Could not delete site cookies.' });
+      }
+      return;
+    }
+
+    if (type === 'TOOLKIT_CLEAR_HTTP_CACHE') {
+      try {
+        const target = await chrome.tabs.get(Number(message.tabId));
+        const site = new URL(target.url || '');
+        if (!['http:', 'https:'].includes(site.protocol)) throw new Error('Open a normal website first.');
+        const granted = await chrome.permissions.contains({ permissions: ['browsingData'] });
+        if (!granted) throw new Error('Grant the optional browsing data permission first.');
+        await chrome.browsingData.removeCache({ origins: [site.origin] });
+        sendResponse({ ok: true, origin: site.origin });
+      } catch (error) {
+        sendResponse({ ok: false, error: error.message || 'Could not clear HTTP cache.' });
+      }
+      return;
+    }
+
     if (type === 'GET_STATE') {
       const threat = getEffectiveThreatList();
       sendResponse({
@@ -854,7 +975,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (type === 'OPEN_PAGE') {
       const pagePath = message.path;
-      const allowedPaths = ['demo/test-lab.html', 'src/warning/warning.html'];
+      const allowedPaths = ['demo/test-lab.html', 'src/warning/warning.html', 'src/toolkit/toolkit.html'];
       if (allowedPaths.some((p) => (pagePath || '').startsWith(p))) {
         chrome.tabs.create({ url: chrome.runtime.getURL(pagePath), active: true });
         sendResponse({ ok: true });

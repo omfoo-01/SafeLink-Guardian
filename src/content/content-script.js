@@ -24,6 +24,8 @@
   let lastReport = null;
   let bannerHost = null;
   let mutationTimer = null;
+  const qaDiagnostics = [];
+  let visualOverlayHost = null;
 
   function isCurrentHostAllowlisted() {
     const host = SafeLinkAnalyzer.normalizeHost(window.location.hostname);
@@ -491,6 +493,27 @@
     }
   }
 
+  // QA diagnostics are collected in memory only and exported only after a user action.
+  window.addEventListener('message', (event) => {
+    if (event.source !== window || !event.data) return;
+    const incoming = event.data.__safelinkGuardianQaSnapshot
+      ? event.data.events
+      : (event.data.__safelinkGuardianQaDiagnostic ? [event.data.entry] : []);
+    if (!Array.isArray(incoming)) return;
+    incoming.forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      qaDiagnostics.push({
+        level: String(item.level || 'info').slice(0, 20),
+        message: String(item.message || '').slice(0, 1000),
+        source: String(item.source || '').slice(0, 1000),
+        line: Number(item.line) || 0,
+        timestamp: Number(item.timestamp) || Date.now()
+      });
+    });
+    while (qaDiagnostics.length > 150) qaDiagnostics.shift();
+  });
+  window.postMessage({ __safelinkGuardianQaSnapshotRequest: true }, location.origin);
+
   // Listen for ClickFix detections from MAIN world hook (validated & rate-limited to prevent fake-message spam)
   window.addEventListener('message', (event) => {
     if (event.source !== window || !event.data || !event.data.__safelinkClickFix) return;
@@ -564,9 +587,376 @@
     true
   );
 
+  function getAccessibleName(el) {
+    const aria = el.getAttribute('aria-label');
+    if (aria && aria.trim()) return aria.trim();
+    const labelledBy = el.getAttribute('aria-labelledby');
+    if (labelledBy) {
+      const text = labelledBy.split(/\\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ').trim();
+      if (text) return text;
+    }
+    if (el.labels && el.labels.length) {
+      const labelText = Array.from(el.labels).map(label => label.textContent || '').join(' ').trim();
+      if (labelText) return labelText;
+    }
+    const isInputButton = el.tagName === 'INPUT' && ['button', 'submit', 'reset'].includes(String(el.type || '').toLowerCase());
+    const text = isInputButton ? el.value : (el.innerText || el.textContent || '');
+    return String(text || el.getAttribute('title') || '').trim();
+  }
+
+  function runAccessibilityScan() {
+    const issues = [];
+    const add = (severity, code, title, detail, selector) => {
+      issues.push({ severity, code, title, detail, selector: selector || '' });
+    };
+    const html = document.documentElement;
+    if (!html.getAttribute('lang') || !html.getAttribute('lang').trim()) {
+      add('error', 'PAGE_LANG', 'Document language is missing', 'Set a valid lang attribute on the html element.', 'html');
+    }
+    if (!document.title.trim()) {
+      add('error', 'PAGE_TITLE', 'Page title is empty', 'Provide a concise, descriptive document title.', 'title');
+    }
+    const mainLandmarks = document.querySelectorAll('main, [role="main"]');
+    if (!mainLandmarks.length) {
+      add('warning', 'MAIN_LANDMARK', 'Main landmark not found', 'Add a main element or role="main" to identify the primary content.');
+    }
+    let previousHeading = 0;
+    document.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(heading => {
+      const level = Number(heading.tagName.slice(1));
+      if (previousHeading && level > previousHeading + 1) {
+        add('warning', 'HEADING_ORDER', 'Heading level skipped', 'Heading hierarchy jumps from h' + previousHeading + ' to h' + level + '.', heading.tagName.toLowerCase());
+      }
+      previousHeading = level;
+    });
+    document.querySelectorAll('img').forEach(img => {
+      if (!img.hasAttribute('alt')) {
+        add('error', 'IMG_ALT_MISSING', 'Image has no alt attribute', 'Provide descriptive alternative text, or alt="" when the image is decorative.', 'img');
+      }
+    });
+    document.querySelectorAll('button,input,select,textarea,[role="button"]').forEach(el => {
+      if (el.matches('input[type="hidden"]')) return;
+      if (!getAccessibleName(el)) {
+        add('error', 'CONTROL_NAME', 'Form control has no accessible name', 'Add a visible label, aria-label, aria-labelledby, or meaningful button text.', el.tagName.toLowerCase());
+      }
+    });
+    document.querySelectorAll('a').forEach(anchor => {
+      if (!anchor.getAttribute('href')) {
+        add('warning', 'LINK_NO_HREF', 'Anchor has no href', 'Use a button for actions, or provide a valid destination.', 'a');
+      }
+      if (!getAccessibleName(anchor)) {
+        add('error', 'LINK_NAME', 'Link has no accessible name', 'Add descriptive link text or an accessible label.', 'a');
+      }
+      if (anchor.target === '_blank') {
+        const rel = (anchor.getAttribute('rel') || '').toLowerCase().split(/\\s+/);
+        if (!rel.includes('noopener')) {
+          add('warning', 'TARGET_BLANK_REL', 'New-tab link missing noopener', 'Add rel="noopener noreferrer" for safer new-tab behavior.', 'a[target="_blank"]');
+        }
+      }
+    });
+    document.querySelectorAll('iframe').forEach(frame => {
+      if (!frame.title || !frame.title.trim()) {
+        add('error', 'IFRAME_TITLE', 'Iframe has no title', 'Give each iframe a meaningful title.', 'iframe');
+      }
+    });
+    const ids = new Map();
+    document.querySelectorAll('[id]').forEach(el => {
+      const id = el.id;
+      ids.set(id, (ids.get(id) || 0) + 1);
+    });
+    for (const [id, count] of ids) {
+      if (count > 1) add('error', 'DUPLICATE_ID', 'Duplicate element ID', 'The ID "' + id.slice(0, 80) + '" occurs ' + count + ' times.', '#' + id.slice(0, 80));
+    }
+    return { ok: true, elementsChecked: document.querySelectorAll('*').length, issues };
+  }
+
+  function isSensitiveFormField(el) {
+    const type = String(el.type || '').toLowerCase();
+    const metadata = String(el.autocomplete || '') + ' ' + String(el.name || '') + ' ' + String(el.id || '');
+    return ['hidden', 'password', 'file', 'submit', 'button', 'reset', 'image'].includes(type) ||
+      /password|one-time-code|cc[-_]|credit[-_]?card|card[-_]?number|cardnum|cvc|cvv|iban|account[-_]?number|routing[-_]?number/i.test(metadata);
+  }
+
+  function inspectForms() {
+    const fields = Array.from(document.querySelectorAll('input,select,textarea'))
+      .filter(el => {
+        const style = getComputedStyle(el);
+        return style.display !== 'none' && style.visibility !== 'hidden' &&
+          !el.disabled && !el.readOnly && !isSensitiveFormField(el);
+      });
+    return {
+      ok: true,
+      forms: document.forms.length,
+      fields: fields.length,
+      types: fields.reduce((acc, field) => {
+        const type = field.tagName.toLowerCase() === 'select' ? 'select' :
+          (field.tagName.toLowerCase() === 'textarea' ? 'textarea' : (field.type || 'text'));
+        acc[type] = (acc[type] || 0) + 1;
+        return acc;
+      }, {}),
+      fieldLabels: fields.map(field => ({
+        label: getAccessibleName(field) || field.name || field.id || field.type || field.tagName.toLowerCase(),
+        type: field.tagName.toLowerCase() === 'select' ? 'select' :
+          (field.tagName.toLowerCase() === 'textarea' ? 'textarea' : (field.type || 'text')),
+        required: Boolean(field.required)
+      })).slice(0, 100)
+    };
+  }
+
+  function fillSyntheticFormData(profile) {
+    const edge = profile === 'edge';
+    const fields = Array.from(document.querySelectorAll('input,select,textarea')).filter(el => {
+      const type = String(el.type || '').toLowerCase();
+      const style = getComputedStyle(el);
+      return style.display !== 'none' && style.visibility !== 'hidden' &&
+        !el.disabled && !el.readOnly && !isSensitiveFormField(el);
+    });
+    const radioGroups = new Set();
+    const changes = [];
+    let skipped = 0;
+
+    function setValue(el, value) {
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype :
+        (el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype);
+      const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
+      if (descriptor && descriptor.set) descriptor.set.call(el, value);
+      else el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    fields.forEach(el => {
+      const type = String(el.type || 'text').toLowerCase();
+      const tag = el.tagName.toLowerCase();
+      const name = String(el.name || el.id || getAccessibleName(el)).toLowerCase();
+      let value = '';
+      if (type === 'checkbox') {
+        el.checked = edge ? false : Boolean(el.required);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        changes.push({ label: getAccessibleName(el) || name || 'checkbox', value: String(el.checked) });
+        return;
+      }
+      if (type === 'radio') {
+        const groupKey = el.name ? 'name:' + el.name : 'unnamed:' + fields.indexOf(el);
+        if (radioGroups.has(groupKey)) return;
+        radioGroups.add(groupKey);
+        if (!edge) {
+          el.checked = true;
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          changes.push({ label: getAccessibleName(el) || name || 'radio group', value: el.value || 'selected' });
+        }
+        return;
+      }
+      if (tag === 'select') {
+        const options = Array.from(el.options).filter(option => !option.disabled && option.value !== '');
+        if (options.length) value = edge ? '' : options[0].value;
+      } else if (edge && el.required) {
+        value = '';
+      } else if (edge && type === 'email') {
+        value = 'not-an-email';
+      } else if (edge && type === 'url') {
+        value = 'not-a-url';
+      } else if (edge && type === 'number') {
+        value = el.min !== '' ? String(Number(el.min) - 1) : '999999999';
+      } else if (type === 'email') {
+        value = 'qa.user@example.test';
+      } else if (type === 'tel') {
+        value = '2025550147';
+      } else if (type === 'url') {
+        value = 'https://example.test/sample';
+      } else if (type === 'number' || type === 'range') {
+        const min = el.min !== '' ? Number(el.min) : 1;
+        const max = el.max !== '' ? Number(el.max) : Math.max(min, 10);
+        value = String(Math.min(max, Math.max(min, 5)));
+      } else if (type === 'date') {
+        value = '2000-01-01';
+      } else if (type === 'month') {
+        value = '2000-01';
+      } else if (type === 'time') {
+        value = '12:00';
+      } else if (type === 'color') {
+        value = '#336699';
+      } else if (type === 'search') {
+        value = 'sample search';
+      } else if (/first.?name/.test(name)) {
+        value = 'Alex';
+      } else if (/last.?name|surname/.test(name)) {
+        value = 'Tester';
+      } else if (/name/.test(name)) {
+        value = 'Alex QA Tester';
+      } else if (tag === 'textarea') {
+        value = edge ? 'x'.repeat(Math.min(200, Math.max(30, el.maxLength > 0 ? el.maxLength + 1 : 200))) : 'Sample QA test message';
+      } else {
+        value = edge ? 'x'.repeat(Math.min(200, Math.max(30, el.maxLength > 0 ? el.maxLength + 1 : 200))) : 'Sample QA data';
+      }
+      if (!value && !edge && el.required) {
+        skipped += 1;
+        return;
+      }
+      setValue(el, value);
+      changes.push({ label: getAccessibleName(el) || el.name || el.id || type, value: String(value).slice(0, 100) });
+    });
+    return { ok: true, updated: changes.length, skipped, changes, profile: edge ? 'edge' : 'valid' };
+  }
+
+  function generateSmokeChecklist() {
+    const cases = [];
+    const forms = Array.from(document.forms);
+    forms.forEach((form, index) => {
+      const name = form.getAttribute('aria-label') || form.getAttribute('name') || form.id || ('Form ' + (index + 1));
+      cases.push('Submit ' + name + ' with all required fields empty; verify inline validation.');
+      const fields = Array.from(form.querySelectorAll('input:not([type="hidden"]),select,textarea'));
+      if (fields.length) cases.push('Enter valid data in ' + name + ' and verify successful submission.');
+      if (fields.some(field => field.type === 'email')) cases.push('Enter an invalid email address in ' + name + ' and verify validation.');
+    });
+    const buttons = Array.from(document.querySelectorAll('button,[role="button"],input[type="submit"]')).slice(0, 30);
+    buttons.forEach((button, index) => {
+      const label = getAccessibleName(button) || ('Button ' + (index + 1));
+      cases.push('Activate "' + label.slice(0, 90) + '" and verify the expected action.');
+    });
+    const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 30);
+    links.forEach((link, index) => {
+      const label = getAccessibleName(link) || ('Link ' + (index + 1));
+      cases.push('Open "' + label.slice(0, 90) + '" and verify it reaches the intended destination.');
+    });
+    cases.push('Navigate the page using only the keyboard; verify visible focus indicators.');
+    cases.push('Check the page at narrow mobile, tablet and desktop viewport widths.');
+    return { ok: true, cases: cases.slice(0, 80) };
+  }
+
+  async function runLinkAudit() {
+    const anchors = Array.from(document.querySelectorAll('a[href]')).slice(0, 100);
+    const seen = new Set();
+    const entries = [];
+    const localUrls = [];
+    for (const anchor of anchors) {
+      let url;
+      try { url = new URL(anchor.href, location.href); } catch (_) { continue; }
+      if (!['http:', 'https:'].includes(url.protocol) || seen.has(url.href)) continue;
+      seen.add(url.href);
+      const label = String(anchor.innerText || anchor.getAttribute('aria-label') || anchor.title || '').trim();
+      const rel = (anchor.getAttribute('rel') || '').toLowerCase().split(/\s+/);
+      const entry = {
+        url: url.href,
+        label: label.slice(0, 120),
+        sameOrigin: url.origin === location.origin,
+        structuralIssues: []
+      };
+      if (!label) entry.structuralIssues.push('Link has no visible or ARIA label.');
+      if (anchor.target === '_blank' && !rel.includes('noopener')) {
+        entry.structuralIssues.push('New-tab link does not declare rel=noopener.');
+      }
+      if (url.hash && url.pathname === location.pathname && url.search === location.search) {
+        try {
+          if (!document.getElementById(decodeURIComponent(url.hash.slice(1)))) {
+            entry.structuralIssues.push('Fragment may not point to an existing element.');
+          }
+        } catch (_) {
+          entry.structuralIssues.push('Fragment contains invalid encoding.');
+        }
+      }
+      if (entry.sameOrigin) {
+        entry.status = 'pending';
+        localUrls.push(url.href);
+      } else {
+        entry.status = 'not-checked';
+        entry.note = 'External link: status not checked because cross-origin access is not assumed.';
+      }
+      entries.push(entry);
+    }
+
+    if (localUrls.length) {
+      const requestId = 'qa-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+      const response = await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          window.removeEventListener('message', handler);
+          reject(new Error('Link check timed out.'));
+        }, 12000);
+        function handler(event) {
+          if (event.source !== window || !event.data ||
+              !event.data.__safelinkGuardianQaLinkCheckResult ||
+              event.data.requestId !== requestId) return;
+          clearTimeout(timeout);
+          window.removeEventListener('message', handler);
+          resolve(event.data.results || []);
+        }
+        window.addEventListener('message', handler);
+        window.postMessage({
+          __safelinkGuardianQaLinkCheckRequest: true,
+          requestId,
+          urls: localUrls.slice(0, 100)
+        }, location.origin);
+      });
+      const byUrl = new Map(response.map(item => [item.url, item]));
+      entries.forEach(entry => {
+        if (!entry.sameOrigin) return;
+        const checked = byUrl.get(entry.url);
+        if (!checked) {
+          entry.status = 'inconclusive';
+          entry.note = 'No status was returned by the page checker.';
+        } else {
+          entry.status = checked.status;
+          entry.httpStatus = checked.httpStatus;
+          entry.note = checked.note;
+        }
+      });
+    }
+
+    return {
+      ok: true,
+      total: entries.length,
+      sameOriginChecked: entries.filter(e => e.sameOrigin).length,
+      externalNotChecked: entries.filter(e => !e.sameOrigin).length,
+      entries
+    };
+  }
+
+
+  function setVisualOverlay(dataUrl, opacity) {
+    if (typeof dataUrl !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/i.test(dataUrl) || dataUrl.length > 7 * 1024 * 1024) {
+      return { ok: false, error: 'Invalid image data or image exceeds the size limit.' };
+    }
+    const safeOpacity = Math.min(0.9, Math.max(0.1, Number(opacity) || 0.4));
+    if (!visualOverlayHost) {
+      visualOverlayHost = document.createElement('div');
+      visualOverlayHost.setAttribute('data-safelink-visual-overlay', 'true');
+      (document.documentElement || document.body).appendChild(visualOverlayHost);
+      visualOverlayShadow = visualOverlayHost.attachShadow({ mode: 'closed' });
+    }
+    // A reference to the closed shadow root is retained separately.
+    return applyOverlayImage(visualOverlayHost, dataUrl, safeOpacity);
+  }
+
+  let visualOverlayShadow = null;
+  function applyOverlayImage(host, dataUrl, opacity) {
+    if (!visualOverlayShadow) visualOverlayShadow = host.shadowRoot;
+    const shadow = visualOverlayShadow;
+    shadow.innerHTML = '<style>:host{all:initial}.overlay{position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483646;pointer-events:none;opacity:VAR_OPACITY;object-fit:fill;display:block}</style>'.replace('VAR_OPACITY', String(opacity)) +
+      '<img class="overlay" alt="Visual design comparison overlay">';
+    shadow.querySelector('img').src = dataUrl;
+    return { ok: true };
+  }
+
+  function clearVisualOverlay() {
+    if (visualOverlayHost) visualOverlayHost.remove();
+    visualOverlayHost = null;
+    visualOverlayShadow = null;
+    return { ok: true };
+  }
+
+  async function clearPageCacheStorage() {
+    if (!window.caches || typeof window.caches.keys !== 'function') {
+      return { ok: false, error: 'Cache Storage API is unavailable on this page.' };
+    }
+    const keys = await window.caches.keys();
+    const results = await Promise.all(keys.map(key => window.caches.delete(key)));
+    return { ok: true, deleted: results.filter(Boolean).length };
+  }
+
   // Respond to popup manual rescan / allowlist update request
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (msg && msg.type === 'RESCAN_PAGE') {
+    if (!msg || !msg.type) return false;
+    if (msg.type === 'RESCAN_PAGE') {
       bannerDismissed = false;
       loadConfig().then(() => {
         if (isCurrentHostAllowlisted() && bannerHost) {
@@ -576,6 +966,53 @@
         runFullScan();
         sendResponse({ ok: true, report: lastReport });
       });
+      return true;
+    }
+    if (msg.type === 'QA_LINK_AUDIT') {
+      runLinkAudit().then(sendResponse).catch(error => sendResponse({ ok: false, error: error.message }));
+      return true;
+    }
+    if (msg.type === 'QA_INSPECT_FORMS') {
+      sendResponse(inspectForms());
+      return false;
+    }
+    if (msg.type === 'QA_FILL_TEST_DATA') {
+      sendResponse(fillSyntheticFormData(msg.profile));
+      return false;
+    }
+    if (msg.type === 'QA_SCAN_ACCESSIBILITY') {
+      sendResponse(runAccessibilityScan());
+      return false;
+    }
+    if (msg.type === 'QA_GENERATE_CHECKLIST') {
+      sendResponse(generateSmokeChecklist());
+      return false;
+    }
+    if (msg.type === 'QA_GET_DIAGNOSTICS') {
+      sendResponse({
+        ok: true,
+        diagnostics: {
+          capturedSincePageLoad: true,
+          events: qaDiagnostics.slice(-150),
+          page: { url: location.href, title: document.title },
+          viewport: { width: window.innerWidth, height: window.innerHeight, devicePixelRatio: window.devicePixelRatio },
+          resourceCount: performance.getEntriesByType('resource').length
+        }
+      });
+      return false;
+    }
+    if (msg.type === 'QA_VISUAL_OVERLAY_SET') {
+      sendResponse(setVisualOverlay(msg.dataUrl, msg.opacity));
+      return false;
+    }
+    if (msg.type === 'QA_VISUAL_OVERLAY_CLEAR') {
+      sendResponse(clearVisualOverlay());
+      return false;
+    }
+    if (msg.type === 'QA_CLEAR_CACHE_STORAGE') {
+      clearPageCacheStorage().then(sendResponse).catch(error =>
+        sendResponse({ ok: false, error: error.message })
+      );
       return true;
     }
   });

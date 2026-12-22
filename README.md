@@ -10,7 +10,7 @@
 3. Click **Load unpacked** and select this folder:  
    `safelink-guardian-v2`
 
-Pin **SafeLink Guardian v2** to your toolbar and you are protected immediately — no sign-up, no API keys, no server cost (₹0).
+Pin **SafeLink Guardian v2** to your toolbar. Core offline protection and the QA toolkit need no account, API key, or backend. Optional online reputation checks require a separately configured server and provider API keys.
 
 ## Quick 30-Second Demo
 
@@ -41,7 +41,7 @@ You can also **right-click any link** on any webpage (WhatsApp Web, Gmail, Disco
 ## Privacy & Permissions
 
 - **Zero browsing history uploaded** — core protection runs 100% offline.
-- **Minimal permissions**: `downloads`, `storage`, `activeTab`, `tabs`, `notifications`, `contextMenus`.
+- **Permission-scoped access**: required browser permissions support downloads, storage, active tabs, notifications, context menus and WebRTC privacy settings. Optional cookie, browsing-data and per-site host permissions are requested only when you invoke those tools.
 - **Trusted Sites Allowlist**: 1-click campus/intranet allowlist for college lab portals while still blocking critical disguised files (`.pdf.exe`, RTLO, MIME mismatch).
 - **Sender privilege separation**: content scripts can only read config and save their own tab report; settings, imports, and download actions require extension pages.
 - **No `web_accessible_resources`** — reduces website fingerprinting exposure; warning banners render inside isolated Shadow DOM.
@@ -121,4 +121,38 @@ npm test
 A clean local or reputation lookup means **no known match was returned**, not that a site is guaranteed safe. Online URL checks share the submitted URL with Google Safe Browsing through your server. IP reputation checks share the selected IP with your server and AbuseIPDB. Public IP lookup contacts ipify. WebRTC diagnostics contact the configured public STUN server. These checks are initiated by the user; local URL and download analysis continues to work without them.
 
 SafeLink Guardian does not provide a VPN, encrypt all browser traffic, or guarantee prevention of every IP disclosure. A VPN/proxy is required to change the public egress IP seen by websites.
+
+## Free Testing Toolkit
+
+SafeLink Guardian also includes a local-first manual QA workspace. Open it from the extension popup using **Open Testing Toolkit**.
+
+### Included tools
+
+| Tool | Capability | Important limitation |
+|---|---|---|
+| Bug Capture | Exports a JSON report and optional page screenshot; includes in-memory console/runtime diagnostics | Review screenshots and report data before sharing |
+| Responsive Testing | Opens the current page in preset or custom-sized popup windows | Requested window size is not an exact CSS viewport; verify `window.innerWidth` |
+| Accessibility & Page QA | Checks document language/title, landmarks, headings, accessible names, image alt text, iframe titles, duplicate IDs and safer new-tab links | Heuristic checks only; not a WCAG conformance certification |
+| Visual Overlay | Displays a local PNG/JPEG/WebP reference image over the active page with adjustable opacity | Manual comparison; not pixel-diff automation |
+| Cookie Manager | Lists cookie metadata and deletes individual/all cookies for the current origin | Never displays cookie values; requires a per-site optional permission |
+| Cache Manager | Clears current-origin Cache Storage and optionally the browser HTTP cache | Clearing data can sign users out or remove offline app data |
+| JSON Formatter | Formats, minifies and validates JSON locally | No server upload |
+| API Workbench | Sends HTTP requests and displays status, response headers and body | Browser CORS policy still applies; host access is requested when sending |
+| Test Checklist | Generates a basic smoke-test checklist from current page forms, buttons and links | Generated checks must be reviewed and executed by a tester |
+| Link Audit | Checks same-origin links with credential-free HEAD requests and flags structural link issues | External links are not queried; some sites do not support HEAD |
+| Form Test Data | Fills eligible fields with synthetic valid or edge-case values | Skips password, file, payment and submit fields; never submits the form |
+
+### Privacy-first behavior
+
+- No account or cloud service is required for these QA tools.
+- Screenshots, JSON formatting and visual reference images stay in the browser until the user explicitly exports or shares them.
+- Console/runtime diagnostics are kept in page memory and included only when the user chooses to capture a report.
+- Cookie access and HTTP cache clearing are permission-gated and initiated by explicit user actions.
+- API Workbench requests are user-triggered and may send the entered URL, headers and body to the selected API. Do not enter credentials or secrets into reports you plan to share.
+- Form Test Data uses synthetic examples, skips password/file/payment fields, and never submits forms. Link Audit checks only same-origin destinations with credential-free HEAD requests; external links are labelled as unchecked.
+- The responsive tester opens local browser windows; it does not provide BrowserStack's remote real-device cloud or genuine cross-browser matrix.
+
+### Installation
+
+After merging the feature pull request, download the repository ZIP, extract it, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extracted repository folder. The extension remains usable without deploying the optional reputation backend.
 

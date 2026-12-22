@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "SafeLink Guardian v2",
   "short_name": "SafeLink v2",
-  "version": "2.0.0",
-  "description": "Browse Smart. Verify First. Local-first, offline-first pre-download threat analyzer, Anti-ClickFix guard, and deceptive link detector built for students.",
+  "version": "2.1.0",
+  "description": "Free local-first browser security and QA toolkit with accessibility, bug capture, responsive testing, visual overlay, API utilities, and privacy checks.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -37,6 +37,17 @@
         "https://*/*"
       ],
       "js": [
+        "src/content/diagnostics-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
         "src/content/clickfix-main.js"
       ],
       "run_at": "document_start",
@@ -61,6 +72,11 @@
     "https://api64.ipify.org/*",
     "https://*/*",
     "http://localhost/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "http://*/*"
+  ],
+  "optional_permissions": [
+    "cookies",
+    "browsingData"
   ]
 }
