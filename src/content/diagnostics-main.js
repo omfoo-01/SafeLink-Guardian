@@ -14,18 +14,26 @@
     }
   }
 
+  const history = [];
   function emit(level, message, source, line) {
     try {
-      window.postMessage({
-        __safelinkGuardianQaDiagnostic: true,
+      const entry = {
         level: String(level || 'info').slice(0, 20),
         message: String(message || '').slice(0, 1000),
         source: String(source || '').slice(0, 1000),
         line: Number(line) || 0,
         timestamp: Date.now()
-      }, location.origin);
+      };
+      history.push(entry);
+      if (history.length > 150) history.shift();
+      window.postMessage({ __safelinkGuardianQaDiagnostic: true, entry }, location.origin);
     } catch (_) {}
   }
+
+  window.addEventListener('message', function (event) {
+    if (event.source !== window || !event.data || !event.data.__safelinkGuardianQaSnapshotRequest) return;
+    window.postMessage({ __safelinkGuardianQaSnapshot: true, events: history.slice(-150) }, location.origin);
+  });
 
   ['error', 'warn'].forEach(function (level) {
     const original = console[level];
