@@ -696,6 +696,7 @@
     const anchors = Array.from(document.querySelectorAll('a[href]')).slice(0, 100);
     const seen = new Set();
     const entries = [];
+    const localUrls = [];
     for (const anchor of anchors) {
       let url;
       try { url = new URL(anchor.href, location.href); } catch (_) { continue; }
@@ -713,36 +714,62 @@
       if (anchor.target === '_blank' && !rel.includes('noopener')) {
         entry.structuralIssues.push('New-tab link does not declare rel=noopener.');
       }
-      if (url.href === location.href + '#' || url.hash && url.pathname === location.pathname && url.search === location.search && !document.getElementById(decodeURIComponent(url.hash.slice(1)))) {
-        entry.structuralIssues.push('Fragment may not point to an existing element.');
+      if (url.hash && url.pathname === location.pathname && url.search === location.search) {
+        try {
+          if (!document.getElementById(decodeURIComponent(url.hash.slice(1)))) {
+            entry.structuralIssues.push('Fragment may not point to an existing element.');
+          }
+        } catch (_) {
+          entry.structuralIssues.push('Fragment contains invalid encoding.');
+        }
       }
-      if (url.origin !== location.origin) {
+      if (entry.sameOrigin) {
+        entry.status = 'pending';
+        localUrls.push(url.href);
+      } else {
         entry.status = 'not-checked';
         entry.note = 'External link: status not checked because cross-origin access is not assumed.';
-        entries.push(entry);
-        continue;
-      }
-      try {
-        const response = await fetch(url.href, {
-          method: 'HEAD',
-          mode: 'same-origin',
-          credentials: 'omit',
-          cache: 'no-store',
-          redirect: 'follow',
-          signal: AbortSignal.timeout(6000)
-        });
-        entry.httpStatus = response.status;
-        entry.status = response.status >= 400 ? 'broken' :
-          (response.status >= 200 && response.status < 400 ? 'reachable' : 'inconclusive');
-        entry.note = response.status === 405 || response.status === 501
-          ? 'Server does not support HEAD requests; check manually.'
-          : 'Checked using a credential-free same-origin HEAD request.';
-      } catch (error) {
-        entry.status = 'inconclusive';
-        entry.note = 'Could not verify with a credential-free HEAD request: ' + String(error.message || error).slice(0, 140);
       }
       entries.push(entry);
     }
+
+    if (localUrls.length) {
+      const requestId = 'qa-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+      const response = await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          window.removeEventListener('message', handler);
+          reject(new Error('Link check timed out.'));
+        }, 12000);
+        function handler(event) {
+          if (event.source !== window || !event.data ||
+              !event.data.__safelinkGuardianQaLinkCheckResult ||
+              event.data.requestId !== requestId) return;
+          clearTimeout(timeout);
+          window.removeEventListener('message', handler);
+          resolve(event.data.results || []);
+        }
+        window.addEventListener('message', handler);
+        window.postMessage({
+          __safelinkGuardianQaLinkCheckRequest: true,
+          requestId,
+          urls: localUrls.slice(0, 100)
+        }, location.origin);
+      });
+      const byUrl = new Map(response.map(item => [item.url, item]));
+      entries.forEach(entry => {
+        if (!entry.sameOrigin) return;
+        const checked = byUrl.get(entry.url);
+        if (!checked) {
+          entry.status = 'inconclusive';
+          entry.note = 'No status was returned by the page checker.';
+        } else {
+          entry.status = checked.status;
+          entry.httpStatus = checked.httpStatus;
+          entry.note = checked.note;
+        }
+      });
+    }
+
     return {
       ok: true,
       total: entries.length,
@@ -751,6 +778,7 @@
       entries
     };
   }
+
 
   function setVisualOverlay(dataUrl, opacity) {
     if (typeof dataUrl !== 'string' || !/^data:image\\/(png|jpeg|webp);base64,/i.test(dataUrl) || dataUrl.length > 7 * 1024 * 1024) {
