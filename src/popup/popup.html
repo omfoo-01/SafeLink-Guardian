@@ -83,6 +83,27 @@
         </label>
       </div>
 
+      <div class="toggles-card shield-adblock-card">
+        <h3 class="section-label">Ad &amp; Tracker Shields</h3>
+        <label class="toggle-row">
+          <div>
+            <strong>Block Ads &amp; Trackers</strong>
+            <span>Local network filtering for known third-party ad and tracking domains</span>
+          </div>
+          <input type="checkbox" id="toggleAdBlock" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row compact">
+          <div>
+            <strong>Shields on this website</strong>
+            <span id="siteShieldHost">Open a website to manage its protection</span>
+          </div>
+          <input type="checkbox" id="toggleSiteShield" disabled />
+          <span class="switch"></span>
+        </label>
+        <p id="adBlockStatus" class="small-note" aria-live="polite">Ad and tracker protection is enabled by default.</p>
+      </div>
+
       <div class="quick-actions">
         <button class="btn btn-soft" id="btnRescan">Rescan Page</button>
         <button class="btn btn-primary" id="btnOpenLab">Open Test Lab</button>
