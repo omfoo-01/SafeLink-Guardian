@@ -16,7 +16,10 @@ const DEFAULT_SETTINGS = {
   deepScanEndpoint: '',
   securityApiEndpoint: '',
   remoteThreatChecksOptIn: false,
-  adBlockEnabled: true
+  adBlockEnabled: true,
+  trackingCleanerEnabled: true,
+  httpsFirstEnabled: false,
+  annoyanceFilterEnabled: false
 };
 
 const DEFAULT_STATS = {
@@ -30,6 +33,9 @@ const DEFAULT_STATS = {
 const ADBLOCK_RULESET_ID = 'safelink_ads_trackers';
 const SITE_SHIELD_RULE_ID_START = 100000;
 const MAX_SITE_SHIELD_EXCEPTIONS = 1000;
+const CUSTOM_FILTER_RULE_ID_START = 200000;
+const MAX_CUSTOM_FILTER_DOMAINS = 1000;
+const HTTPS_FIRST_RULE_ID = 300000;
 
 async function syncAdBlockerState() {
   const dnr = chrome.declarativeNetRequest;
@@ -45,21 +51,59 @@ async function syncAdBlockerState() {
       });
     }
 
+    const enabledRulesets = await dnr.getEnabledRulesets();
+    const trackingEnabled = cachedSettings.trackingCleanerEnabled !== false;
+    const trackingActive = enabledRulesets.includes('safelink_tracking_cleaner');
+    if (trackingEnabled !== trackingActive) {
+      await dnr.updateEnabledRulesets({
+        enableRulesetIds: trackingEnabled ? ['safelink_tracking_cleaner'] : [],
+        disableRulesetIds: trackingEnabled ? [] : ['safelink_tracking_cleaner']
+      });
+    }
     const existing = await dnr.getDynamicRules();
-    const removeRuleIds = existing
-      .filter(rule => rule.id >= SITE_SHIELD_RULE_ID_START &&
-        rule.id < SITE_SHIELD_RULE_ID_START + MAX_SITE_SHIELD_EXCEPTIONS)
-      .map(rule => rule.id);
+    const removeRuleIds = existing.filter(rule =>
+      (rule.id >= SITE_SHIELD_RULE_ID_START && rule.id < SITE_SHIELD_RULE_ID_START + MAX_SITE_SHIELD_EXCEPTIONS) ||
+      (rule.id >= CUSTOM_FILTER_RULE_ID_START && rule.id < CUSTOM_FILTER_RULE_ID_START + MAX_CUSTOM_FILTER_DOMAINS) ||
+      rule.id === HTTPS_FIRST_RULE_ID
+    ).map(rule => rule.id);
     const addRules = siteShieldExceptions.slice(0, MAX_SITE_SHIELD_EXCEPTIONS).map((host, index) => ({
-      id: SITE_SHIELD_RULE_ID_START + index,
-      priority: 100,
-      action: { type: 'allow' },
+      id: SITE_SHIELD_RULE_ID_START + index, priority: 100, action: { type: 'allow' },
       condition: { initiatorDomains: [host] }
     }));
+    customAdDomains.slice(0, MAX_CUSTOM_FILTER_DOMAINS).forEach((host, index) => addRules.push({
+      id: CUSTOM_FILTER_RULE_ID_START + index, priority: 1, action: { type: 'block' },
+      condition: { requestDomains: [host], domainType: 'thirdParty',
+        resourceTypes: ['script','image','sub_frame','xmlhttprequest','ping','media','font','stylesheet'] }
+    }));
+    if (cachedSettings.httpsFirstEnabled === true) addRules.push({
+      id: HTTPS_FIRST_RULE_ID, priority: 2,
+      action: { type: 'redirect', redirect: { transform: { scheme: 'https' } } },
+      condition: { urlFilter: '|http://', resourceTypes: ['main_frame'],
+        excludedRequestDomains: ['localhost','127.0.0.1'] }
+    });
     await dnr.updateDynamicRules({ removeRuleIds, addRules });
   } catch (error) {
     console.warn('[SafeLink] Could not synchronize ad/tracker rules:', error);
   }
+}
+
+function parseCustomAdFilters(text) {
+  const domains = new Set();
+  for (const rawLine of String(text || '').split(/\r?\n/)) {
+    let line = rawLine.trim();
+    if (!line || line.startsWith('!') || line.startsWith('#') || line.startsWith('[')) continue;
+    line = line.replace(/^\|\|/, '').replace(/\^.*$/, '').trim();
+    const hostsEntry = line.match(/^(?:0\.0\.0\.0|127\.0\.0\.1)\s+([a-z0-9.-]+)/i);
+    if (hostsEntry) line = hostsEntry[1];
+    if (line.includes('/') || line.includes('*') || line.includes('$') || line.includes(' ')) continue;
+    try {
+      const host = new URL('https://' + line).hostname.toLowerCase().replace(/^www\./, '');
+      if (host && host.includes('.') && host.length <= 253 && !host.startsWith('.') && !host.endsWith('.')) domains.add(host);
+    } catch (_) {}
+    if (domains.size > MAX_CUSTOM_FILTER_DOMAINS) return { ok: false, error: 'Custom list exceeds the 1,000-domain limit.' };
+  }
+  if (!domains.size) return { ok: false, error: 'No valid domains found. Use one domain per line or ||domain^ filter syntax.' };
+  return { ok: true, domains: Array.from(domains) };
 }
 
 function normalizeShieldHost(value) {
@@ -69,8 +113,6 @@ function normalizeShieldHost(value) {
   if (!host || host === 'localhost' || !host.includes('.')) return '';
   return host;
 }
-
-
 const MAX_CUSTOM_DOMAINS = 25000;
 const EXTENSION_ORIGIN = chrome.runtime.getURL('');
 
@@ -82,6 +124,8 @@ let cachedStats = { ...DEFAULT_STATS };
 let customThreatList = { domains: [], patterns: [] };
 let userAllowlist = [];
 let siteShieldExceptions = [];
+let customAdDomains = [];
+let hiddenElementsByHost = {};
 let tabReports = {};
 let downloadWarnings = {};
 const allowedDownloadIds = new Set();
@@ -130,7 +174,7 @@ async function ensureInitialized() {
         const [threatJson, trustedJson, stored] = await Promise.all([
           loadBundledJson('data/threat-lists.json'),
           loadBundledJson('data/trusted-sources.json'),
-          chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'downloadWarnings', 'userAllowlist', 'siteShieldExceptions'])
+          chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'downloadWarnings', 'userAllowlist', 'siteShieldExceptions', 'customAdDomains', 'hiddenElementsByHost'])
         ]);
         cachedThreatList = threatJson;
         cachedTrustedData = trustedJson;
@@ -140,6 +184,8 @@ async function ensureInitialized() {
         if (stored.downloadWarnings) downloadWarnings = stored.downloadWarnings;
         if (Array.isArray(stored.userAllowlist)) userAllowlist = stored.userAllowlist;
         if (Array.isArray(stored.siteShieldExceptions)) siteShieldExceptions = stored.siteShieldExceptions;
+        if (Array.isArray(stored.customAdDomains)) customAdDomains = stored.customAdDomains;
+        if (stored.hiddenElementsByHost && typeof stored.hiddenElementsByHost === 'object') hiddenElementsByHost = stored.hiddenElementsByHost;
         rebuildDomainIndex();
         await syncAdBlockerState();
         isInitialized = true;
@@ -564,7 +610,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const isPrivileged = isTrustedExtensionSender(sender);
 
     // Content scripts in untrusted tabs may only read config and save their own tab report
-    if (!isPrivileged && type !== 'GET_CONTENT_CONFIG' && type !== 'SAVE_CONTENT_REPORT') {
+    if (!isPrivileged && type !== 'GET_CONTENT_CONFIG' && type !== 'SAVE_CONTENT_REPORT' && type !== 'SAVE_HIDDEN_ELEMENT') {
       sendResponse({ ok: false, error: 'Unauthorized sender.' });
       return;
     }
@@ -695,6 +741,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({
         ok: true,
         enabled: cachedSettings.adBlockEnabled !== false,
+        trackingCleanerEnabled: cachedSettings.trackingCleanerEnabled !== false,
+        httpsFirstEnabled: cachedSettings.httpsFirstEnabled === true,
+        annoyanceFilterEnabled: cachedSettings.annoyanceFilterEnabled === true,
+        customFilterCount: customAdDomains.length,
         host,
         siteShieldEnabled: host ? !siteShieldExceptions.includes(host) : false,
         exceptionCount: siteShieldExceptions.length,
@@ -732,6 +782,46 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     }
 
+    if (type === 'IMPORT_AD_FILTERS') {
+      const parsed = parseCustomAdFilters(message.text);
+      if (!parsed.ok) { sendResponse(parsed); return; }
+      customAdDomains = parsed.domains;
+      await chrome.storage.local.set({ customAdDomains });
+      await syncAdBlockerState();
+      sendResponse({ ok: true, imported: customAdDomains.length });
+      return;
+    }
+    if (type === 'CLEAR_AD_FILTERS') {
+      customAdDomains = [];
+      await chrome.storage.local.remove('customAdDomains');
+      await syncAdBlockerState();
+      sendResponse({ ok: true });
+      return;
+    }
+    if (type === 'SAVE_HIDDEN_ELEMENT') {
+      let senderHost = '';
+      try { senderHost = sender.tab && normalizeShieldHost(new URL(sender.tab.url).hostname); } catch (_) {}
+      const host = senderHost;
+      const selector = String(message.selector || '').trim();
+      if (!host || !selector || selector.length > 500 || /[<>]/.test(selector)) {
+        sendResponse({ ok: false, error: 'Invalid website or CSS selector.' }); return;
+      }
+      const list = Array.isArray(hiddenElementsByHost[host]) ? hiddenElementsByHost[host] : [];
+      if (!list.includes(selector)) list.push(selector);
+      hiddenElementsByHost[host] = list.slice(-50);
+      await chrome.storage.local.set({ hiddenElementsByHost });
+      sendResponse({ ok: true, count: hiddenElementsByHost[host].length });
+      return;
+    }
+    if (type === 'CLEAR_HIDDEN_ELEMENTS') {
+      const host = normalizeShieldHost(message.host || '');
+      if (!host) { sendResponse({ ok: false, error: 'Open a normal website first.' }); return; }
+      delete hiddenElementsByHost[host];
+      await chrome.storage.local.set({ hiddenElementsByHost });
+      sendResponse({ ok: true });
+      return;
+    }
+
     if (type === 'GET_STATE') {
       const threat = getEffectiveThreatList();
       sendResponse({
@@ -759,7 +849,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         settings: cachedSettings,
         threatList: getEffectiveThreatList(),
         trustedData: cachedTrustedData,
-        allowlist: userAllowlist
+        allowlist: userAllowlist,
+        hiddenSelectors: (() => {
+          let host = '';
+          try { host = SafeLinkAnalyzer.normalizeHost(new URL(sender.tab.url).hostname); } catch (_) {}
+          return hiddenElementsByHost[host] || [];
+        })()
       });
       return;
     }
@@ -914,6 +1009,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       cachedSettings = { ...cachedSettings, ...patch };
       rebuildDomainIndex();
       await chrome.storage.local.set({ settings: cachedSettings });
+      await syncAdBlockerState();
       sendResponse({ ok: true, settings: cachedSettings });
       return;
     }
