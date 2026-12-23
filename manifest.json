@@ -10,7 +10,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "SafeLink Guardian v2 — Browse Smart. Verify First.",
+    "default_title": "SafeLink Guardian v2 \u2014 Browse Smart. Verify First.",
     "default_popup": "src/popup/popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
@@ -30,6 +30,10 @@
     "contextMenus",
     "privacy",
     "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "content_scripts": [
     {
@@ -71,10 +75,8 @@
   },
   "optional_host_permissions": [
     "https://api64.ipify.org/*",
-    "https://*/*",
     "http://localhost/*",
-    "http://127.0.0.1/*",
-    "http://*/*"
+    "http://127.0.0.1/*"
   ],
   "optional_permissions": [
     "cookies",
