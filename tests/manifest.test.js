@@ -88,3 +88,12 @@ test('Browser-wide cookie control is declared through privacy permission', () =>
   assert.ok(manifest.permissions.includes('privacy'));
 });
 
+
+test('Redirect-based rulesets have the host access Chrome requires', () => {
+  // Chrome only applies declarativeNetRequest redirect/upgradeScheme actions to hosts the extension can access.
+  assert.ok((manifest.host_permissions || []).includes('https://*/*'));
+  assert.ok((manifest.host_permissions || []).includes('http://*/*'));
+  for (const p of ['https://*/*', 'http://*/*']) {
+    assert.ok(!(manifest.optional_host_permissions || []).includes(p), 'duplicate of required host permission: ' + p);
+  }
+});

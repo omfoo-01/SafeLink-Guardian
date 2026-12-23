@@ -7,8 +7,8 @@
 
 1. Open **Chrome**, **Edge**, or **Brave** and go to `chrome://extensions` (or `edge://extensions`).
 2. Turn ON **Developer mode** (top-right toggle).
-3. Click **Load unpacked** and select this folder:  
-   `safelink-guardian-v2`
+3. Click **Load unpacked** and select the repository folder, the one that directly contains `manifest.json`  
+   (after unzipping from GitHub, make sure you pick the inner folder, not a folder that only contains another folder).
 
 Pin **SafeLink Guardian v2** to your toolbar. Core offline protection and the QA toolkit need no account, API key, or backend. Optional online reputation checks require a separately configured server and provider API keys.
 
@@ -41,6 +41,7 @@ You can also **right-click any link** on any webpage (WhatsApp Web, Gmail, Disco
 ## Privacy & Permissions
 
 - **Zero browsing history uploaded** — core protection runs 100% offline.
+- **Host access**: content scripts run on http/https pages to check links and block clipboard hijacking, and Chrome requires the same host access for the tracking-parameter cleaner and HTTPS-First redirect rules. Page content is analysed on the device and is never uploaded.
 - **Permission-scoped access**: required browser permissions support downloads, storage, active tabs, notifications, context menus and WebRTC privacy settings. Optional cookie, browsing-data and per-site host permissions are requested only when you invoke those tools.
 - **Trusted Sites Allowlist**: 1-click campus/intranet allowlist for college lab portals while still blocking critical disguised files (`.pdf.exe`, RTLO, MIME mismatch).
 - **Sender privilege separation**: content scripts can only read config and save their own tab report; settings, imports, and download actions require extension pages.
@@ -49,7 +50,7 @@ You can also **right-click any link** on any webpage (WhatsApp Web, Gmail, Disco
 
 ## Updating the Offline Threat List (Optional)
 
-**Developer refresh (recommended):** run `node scripts/update-threat-list.js` (Node 18+). It downloads the current public URLhaus-derived domain list, removes private/LAN IPs, protected sites and big shared platforms, and rewrites `data/threat-lists.json`. Then reload the extension. The extension itself never downloads anything.
+**Developer refresh (recommended):** run `node scripts/update-threat-list.js` (Node 20+). It downloads the current public URLhaus-derived domain list, removes private/LAN IPs, protected sites and big shared platforms, and rewrites `data/threat-lists.json`. Then reload the extension. The extension itself never downloads anything.
 
 **No-code import:**
 
@@ -61,26 +62,35 @@ You can also expand offline coverage anytime with zero coding:
 ## Project Structure
 
 ```
-safelink-guardian-v2/
+safelink-guardian/
 ├── manifest.json                 # Manifest V3 config
+├── package.json                  # npm run check / npm test
 ├── icons/                        # Shield PNG icons (16, 48, 128)
 ├── data/
 │   ├── threat-lists.json         # Bundled offline URLhaus-format feed (demo entries + cleaned public snapshot)
 │   └── trusted-sources.json      # 50+ trusted learning/official-download sources, protected & shortener lists
+├── rules/
+│   ├── adblock-rules.json        # Ad & tracker declarativeNetRequest ruleset
+│   └── tracking-cleaner.json     # Tracking-parameter cleaner ruleset
 ├── src/
 │   ├── core/analyzer.js          # Shared offline threat engine
 │   ├── background/service-worker.js
 │   ├── content/
 │   │   ├── clickfix-main.js      # MAIN-world Anti-ClickFix clipboard guard
-│   │   └── content-script.js     # Layer 1 DOM scanner & Shadow DOM banner
-│   ├── popup/                    # One-click extension popup (Shield / Check / Learn / More)
+│   │   ├── diagnostics-main.js   # In-memory QA diagnostics (MAIN world)
+│   │   └── content-script.js     # Layer 1 DOM scanner, Shadow DOM banner, shields
+│   ├── popup/                    # Popup (Shield / Check / Learn / More / Privacy)
+│   ├── toolkit/                  # Free Testing Toolkit page
 │   ├── warning/                  # Pre-launch download warning page
 │   └── shared/theme.css          # Shared visual design tokens
 ├── demo/test-lab.html            # Safe interactive demo sandbox
+├── server/                       # Optional online-reputation API (not needed for core protection)
 ├── scripts/
 │   ├── generate-icons.ps1        # Reproducible icon generator
+│   ├── check-syntax.js           # npm run check
 │   └── update-threat-list.js     # Refreshes the bundled threat list from the public URLhaus feed
-└── tests/analyzer.test.js        # Unit tests (optional: node --test tests/analyzer.test.js)
+├── tests/                        # npm test (analyzer, manifest, API validation)
+└── .github/workflows/ci.yml      # Syntax check + tests on push / pull request
 ```
 
 ## Data sources & limits
@@ -95,7 +105,7 @@ MIT — see `LICENSE`.
 
 ## Optional Online Reputation & IP Privacy (v2.1)
 
-The default protection remains local-first and offline-capable. This branch adds an optional Privacy tab and a separately deployable API service:
+The default protection remains local-first and offline-capable. SafeLink also includes an optional Privacy tab and a separately deployable API service:
 
 - **Hover link guidance:** local URL analysis is shown in the link tooltip; suspicious links are warned before navigation at the existing caution threshold.
 - **Online URL reputation:** manually checks a submitted URL with Google Safe Browsing when the user enables online checks and configures an API origin.
@@ -154,7 +164,7 @@ SafeLink Guardian also includes a local-first manual QA workspace. Open it from 
 
 ### Installation
 
-After merging the feature pull request, download the repository ZIP, extract it, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extracted repository folder. The extension remains usable without deploying the optional reputation backend.
+Download the repository ZIP, extract it, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extracted repository folder. The extension remains usable without deploying the optional reputation backend.
 
 
 
