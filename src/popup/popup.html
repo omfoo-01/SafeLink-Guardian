@@ -25,6 +25,7 @@
     <button class="tab" role="tab" aria-selected="false" data-tab="learn">Learn</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="more">More</button>
     <button class="tab" role="tab" aria-selected="false" data-tab="privacy">Privacy</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="site">Site</button>
   </nav>
 
   <main class="content">
@@ -280,9 +281,25 @@
         <input type="url" id="deepScanEndpoint" class="endpoint-input hidden" placeholder="Optional HTTPS prefix endpoint (leave blank for offline demo)" />
       </div>
     </section>
+      <!-- TAB 6: SITE (blocking, script control, learned trackers for the current page) -->
+    <section class="panel" id="tab-site" role="tabpanel">
+      <div class="card">
+        <h2 id="siteHost" style="margin:0 0 6px;font-size:15px;">This site</h2>
+        <div id="siteStats" class="hint">Open a normal web page to see its controls.</div>
+        <div id="siteControls" hidden>
+          <label class="toggle-row" style="display:flex;gap:8px;align-items:center;margin:10px 0;"><input type="checkbox" id="sitePause" /> <span>Turn blocking off on this site</span></label>
+          <label style="display:block;margin:8px 0;">Scripts on this site
+            <select id="siteMode"><option value="default">Normal</option><option value="trusted">Trusted</option><option value="untrusted">Untrusted (no scripts)</option></select></label>
+          <p class="hint" id="siteMsg"></p>
+          <ul id="siteList" style="list-style:none;padding:0;margin:8px 0;max-height:150px;overflow:auto;font-size:12px;"></ul>
+        </div>
+        <button id="openSuite" class="btn" type="button">Open Control Center</button>
+      </div>
+    </section>
   </main>
 
   <script src="../core/analyzer.js"></script>
   <script src="popup.js"></script>
+  <script src="site-panel.js"></script>
 </body>
 </html>

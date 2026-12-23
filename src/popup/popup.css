@@ -46,7 +46,7 @@ body {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   background: #fff;
   border-bottom: 1px solid var(--sl-border);
 }
@@ -556,3 +556,6 @@ body {
 
 
 #customAdFiltersInput{width:100%;min-height:84px;resize:vertical;font-family:var(--sl-mono);font-size:11px}
+
+/* six tabs must fit on one row */
+.tabs .tab { padding-left: 6px; padding-right: 6px; font-size: 12px; white-space: nowrap; }

@@ -5,6 +5,7 @@
 'use strict';
 
 importScripts('../core/analyzer.js');
+importScripts('suite.js');
 
 const DEFAULT_SETTINGS = {
   urlDomShield: true,
@@ -82,6 +83,7 @@ async function syncAdBlockerState() {
         excludedRequestDomains: ['localhost','127.0.0.1'] }
     });
     await dnr.updateDynamicRules({ removeRuleIds, addRules });
+    try { if (self.SafeLinkSuiteBg) await self.SafeLinkSuiteBg.syncStatic(); } catch (_) { /* suite sync is best-effort */ }
   } catch (error) {
     console.warn('[SafeLink] Could not synchronize ad/tracker rules:', error);
   }
@@ -607,6 +609,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     await ensureInitialized();
     const type = message && message.type;
+    if (typeof type === 'string' && type.startsWith('GS_')) return; // handled by suite.js
     const isPrivileged = isTrustedExtensionSender(sender);
 
     // Content scripts in untrusted tabs may only read config and save their own tab report
@@ -1162,7 +1165,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (type === 'OPEN_PAGE') {
       const pagePath = message.path;
-      const allowedPaths = ['demo/test-lab.html', 'src/warning/warning.html', 'src/toolkit/toolkit.html'];
+      const allowedPaths = ['demo/test-lab.html', 'src/warning/warning.html', 'src/toolkit/toolkit.html', 'src/suite/suite.html'];
       if (allowedPaths.some((p) => (pagePath || '').startsWith(p))) {
         chrome.tabs.create({ url: chrome.runtime.getURL(pagePath), active: true });
         sendResponse({ ok: true });

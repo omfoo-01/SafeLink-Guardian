@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "SafeLink Guardian v2",
   "short_name": "SafeLink v2",
-  "version": "2.3.0",
-  "description": "Free local-first browser security, ad and tracker blocking, privacy controls, and QA toolkit.",
+  "version": "2.4.0",
+  "description": "Free local-first browser security: scam and phishing guard, EasyList-based ad/tracker blocking, per-site script control, learning tracker blocker, privacy controls, and a QA/security toolkit.",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -29,13 +29,27 @@
     "notifications",
     "contextMenus",
     "privacy",
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "webRequest",
+    "scripting"
   ],
   "host_permissions": [
     "http://*/*",
     "https://*/*"
   ],
   "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "src/content/guard-main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true
+    },
     {
       "matches": [
         "http://*/*",
@@ -68,6 +82,19 @@
         "src/content/content-script.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "src/core/suite-rules.js",
+        "src/core/scam-heuristics.js",
+        "src/content/guard-content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
     }
   ],
   "content_security_policy": {
@@ -93,6 +120,21 @@
         "id": "safelink_tracking_cleaner",
         "enabled": true,
         "path": "rules/tracking-cleaner.json"
+      },
+      {
+        "id": "safelink_easylist",
+        "enabled": true,
+        "path": "rules/lists/ads.json"
+      },
+      {
+        "id": "safelink_easyprivacy",
+        "enabled": true,
+        "path": "rules/lists/privacy.json"
+      },
+      {
+        "id": "safelink_miners",
+        "enabled": true,
+        "path": "rules/miners.json"
       }
     ]
   }

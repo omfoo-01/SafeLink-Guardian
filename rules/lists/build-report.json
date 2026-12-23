@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-23T04:48:50.813Z",
+  "ads": {
+    "filters": 54242,
+    "rules": 2475,
+    "dropped": 0,
+    "truncatedByLimit": 0,
+    "lines": 54345,
+    "unsupported": 29,
+    "invalid": 1
+  },
+  "privacy": {
+    "filters": 13746,
+    "rules": 7996,
+    "dropped": 1,
+    "truncatedByLimit": 0,
+    "lines": 13986,
+    "unsupported": 9,
+    "invalid": 1
+  },
+  "cosmetic": {
+    "generic": 13087,
+    "hosts": 6589,
+    "lines": 22914,
+    "unsupported": 637
+  }
+}

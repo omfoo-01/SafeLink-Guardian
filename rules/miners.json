@@ -1,0 +1,175 @@
+[
+ {
+  "id": 1,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "requestDomains": [
+    "coinhive.com",
+    "coin-hive.com",
+    "authedmine.com",
+    "jsecoin.com",
+    "crypto-loot.com",
+    "cryptoloot.pro",
+    "webmine.pro",
+    "webminepool.com",
+    "minero.cc",
+    "minemytraffic.com",
+    "coinimp.com",
+    "coinerra.com",
+    "ppoi.org",
+    "monerominer.rocks",
+    "minr.pw",
+    "mineralt.io",
+    "afminer.com",
+    "webmr.eu"
+   ],
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other",
+    "image"
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "/coinhive",
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "/coin-hive",
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "/cryptonight",
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other"
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "/deepminer",
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other"
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "/coinimp",
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other"
+   ]
+  }
+ },
+ {
+  "id": 7,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "/jsecoin",
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other"
+   ]
+  }
+ },
+ {
+  "id": 8,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "/webminepool",
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other"
+   ]
+  }
+ },
+ {
+  "id": 9,
+  "priority": 3,
+  "action": {
+   "type": "block"
+  },
+  "condition": {
+   "urlFilter": "/authedmine",
+   "resourceTypes": [
+    "script",
+    "sub_frame",
+    "xmlhttprequest",
+    "websocket",
+    "other"
+   ]
+  }
+ }
+]

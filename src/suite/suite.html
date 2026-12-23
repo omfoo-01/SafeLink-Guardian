@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeLink Control Center</title>
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <link rel="stylesheet" href="suite.css" />
+</head>
+<body>
+  <aside class="side">
+    <div class="brand"><img src="../../icons/icon-48.png" width="32" height="32" alt="" /><div><strong>SafeLink</strong><span>Control Center</span></div></div>
+    <nav id="nav">
+      <button data-p="site" class="on">This site</button>
+      <button data-p="lists">Filter lists</button>
+      <button data-p="firewall">Firewall</button>
+      <button data-p="noscript">Script control</button>
+      <button data-p="badger">Learned trackers</button>
+      <button data-p="guard">Scam guard</button>
+      <button data-p="privacy">Privacy</button>
+      <button data-p="logger">Request log</button>
+      <button data-p="hackbar">Toolkit</button>
+      <button data-p="about">About &amp; limits</button>
+    </nav>
+  </aside>
+  <main>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <section id="p-site" class="panel on">
+      <h2>This site</h2>
+      <p class="lead" id="siteLead">Pick a tab to inspect.</p>
+      <div class="row"><label>Tab <select id="siteTab"></select></label><button id="siteRefresh">Refresh</button></div>
+      <div id="siteBody"></div>
+    </section>
+
+    <section id="p-lists" class="panel">
+      <h2>Filter lists</h2>
+      <p class="lead">Static rulesets run inside the browser's own blocking engine, so they keep working even when the extension is idle.</p>
+      <div id="listToggles" class="toggles"></div>
+      <h3>My filters</h3>
+      <p class="hint">Adblock-style syntax, one per line. Supported: <code>||example.com^</code>, <code>@@||example.com^</code>, <code>$third-party</code>, resource types, <code>$domain=</code>, <code>##.selector</code> and <code>example.com##.selector</code>. Regex filters, scriptlets and procedural cosmetics are not supported and will be counted as skipped.</p>
+      <textarea id="customText" rows="9" spellcheck="false" placeholder="||ads.example.com^&#10;example.com##.cookie-banner"></textarea>
+      <div class="row"><button id="customSave" class="primary">Apply my filters</button><span id="customInfo" class="hint"></span></div>
+    </section>
+
+    <section id="p-firewall" class="panel">
+      <h2>Dynamic site firewall</h2>
+      <p class="lead">uBlock-style rules: for a site, decide what a destination may load. Allow beats block. Rules are per site, or <code>*</code> for everywhere.</p>
+      <div class="row wrap">
+        <input id="fwSite" placeholder="site (e.g. news.com or *)" value="*" />
+        <input id="fwDest" placeholder="destination (e.g. cdn.example.net or *)" />
+        <select id="fwType"></select>
+        <select id="fwAction"><option value="block">Block</option><option value="allow">Allow</option></select>
+        <button id="fwAdd" class="primary">Add rule</button>
+        <button id="fwClear" class="danger">Remove all</button>
+      </div>
+      <table class="tbl"><thead><tr><th>Site</th><th>Destination</th><th>Type</th><th>Action</th><th></th></tr></thead><tbody id="fwBody"></tbody></table>
+    </section>
+
+    <section id="p-noscript" class="panel">
+      <h2>Script control</h2>
+      <p class="lead">NoScript-style: restrict what a site may run. It is enforced with a Content-Security-Policy added to the page's response, so it works before any page script starts.</p>
+      <div class="row"><label>Everywhere default
+        <select id="nsDefault"><option value="default">Normal (scripts run)</option><option value="strict">Strict (no scripts anywhere except trusted sites)</option></select></label></div>
+      <div class="row wrap"><input id="nsHost" placeholder="site (e.g. example.com)" />
+        <select id="nsMode"><option value="trusted">Trusted (never restricted)</option><option value="untrusted">Untrusted (no scripts, no objects)</option><option value="custom">Custom</option></select>
+        <button id="nsAdd" class="primary">Set</button></div>
+      <div id="nsCustom" class="box hidden">
+        <label><input type="checkbox" id="c_first" checked /> Scripts from the site itself</label>
+        <label><input type="checkbox" id="c_third" /> Scripts from other sites</label>
+        <label><input type="checkbox" id="c_inline" checked /> Inline scripts</label>
+        <label><input type="checkbox" id="c_eval" checked /> eval()</label>
+        <label><input type="checkbox" id="c_obj" /> Plugins/objects</label>
+        <label><input type="checkbox" id="c_frames" checked /> Frames</label>
+        <label><input type="checkbox" id="c_media" checked /> Media</label>
+        <label><input type="checkbox" id="c_fonts" checked /> Fonts</label>
+        <label>Also allow script hosts (comma separated)<input id="c_allow" placeholder="cdn.example.net, api.example.com" /></label>
+      </div>
+      <table class="tbl"><thead><tr><th>Site</th><th>Mode</th><th></th></tr></thead><tbody id="nsBody"></tbody></table>
+      <p class="hint">Note: a page that is restricted this way may look broken. That is expected. Use "Trusted" for sites you rely on.</p>
+    </section>
+
+    <section id="p-badger" class="panel">
+      <h2>Learned trackers</h2>
+      <p class="lead">Like Privacy Badger, nothing is pre-listed here. A third-party domain seen carrying an identifying cookie on <b id="bgThr">3</b> or more different sites is blocked (or has its cookies blocked if many sites depend on it).</p>
+      <div class="row"><label class="sw"><input type="checkbox" id="bgOn" /> Learning enabled</label><button id="bgClear" class="danger">Forget everything learned</button></div>
+      <table class="tbl"><thead><tr><th>Domain</th><th>Seen on</th><th>Decision</th><th>Your override</th></tr></thead><tbody id="bgBody"></tbody></table>
+    </section>
+
+    <section id="p-guard" class="panel">
+      <h2>Scam guard</h2>
+      <p class="lead">Checks pages for common scam patterns as they load. These are heuristics, so a warning means "look carefully", not proof.</p>
+      <div id="guardToggles" class="toggles"></div>
+    </section>
+
+    <section id="p-privacy" class="panel">
+      <h2>Privacy signals</h2>
+      <div id="privToggles" class="toggles"></div>
+    </section>
+
+    <section id="p-logger" class="panel">
+      <h2>Request log</h2>
+      <div class="row"><label>Tab <select id="logTab"></select></label><button id="logRefresh">Refresh</button></div>
+      <p class="hint" id="logInfo"></p>
+      <table class="tbl"><thead><tr><th>Type</th><th>Blocked URL</th></tr></thead><tbody id="logBody"></tbody></table>
+    </section>
+
+    <section id="p-hackbar" class="panel">
+      <h2>Toolkit</h2>
+      <p class="warn">For learning and for testing <b>your own</b> sites or ones you have written permission to test. Requests are sent from your browser only when you press Send.</p>
+      <div class="subnav" id="hbNav">
+        <button data-h="req" class="on">Request</button><button data-h="enc">Encode/Decode</button><button data-h="hash">Hash</button>
+        <button data-h="jwt">JWT</button><button data-h="hdr">Header audit</button><button data-h="lib">Test strings</button>
+      </div>
+
+      <div class="hp on" id="h-req">
+        <div class="row wrap"><select id="rqMethod"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option></select>
+          <input id="rqUrl" class="grow" placeholder="https://your-test-site.example/page?id=1" /></div>
+        <details open><summary>URL parts</summary>
+          <div id="rqParams"></div><button id="rqAddParam">Add parameter</button> <button id="rqRebuild">Rebuild URL from parts</button></details>
+        <label>Headers (one per line, <code>Name: value</code>)<textarea id="rqHeaders" rows="3" spellcheck="false"></textarea></label>
+        <label>Body<textarea id="rqBody" rows="3" spellcheck="false"></textarea></label>
+        <label class="sw"><input type="checkbox" id="rqAuth" /> I own this target or have permission to test it</label>
+        <div class="row wrap"><button id="rqSend" class="primary">Send</button><button id="rqCurl">Copy as curl</button><button id="rqCanary">Insert canary into parameter</button><span id="rqNote" class="hint"></span></div>
+        <div id="rqOut" class="box hidden"></div>
+      </div>
+
+      <div class="hp" id="h-enc">
+        <label>Input<textarea id="ecIn" rows="4" spellcheck="false"></textarea></label>
+        <div class="row wrap"><select id="ecCodec"></select><button id="ecEnc" class="primary">Encode</button><button id="ecDec">Decode</button><button id="ecSwap">Use output as input</button></div>
+        <label>Output<textarea id="ecOut" rows="4" readonly spellcheck="false"></textarea></label>
+      </div>
+
+      <div class="hp" id="h-hash">
+        <label>Text<textarea id="hsIn" rows="3" spellcheck="false"></textarea></label>
+        <label>HMAC key (optional)<input id="hsKey" /></label>
+        <div class="row"><button id="hsGo" class="primary">Compute</button></div>
+        <pre id="hsOut" class="out"></pre>
+      </div>
+
+      <div class="hp" id="h-jwt">
+        <label>Token<textarea id="jwIn" rows="3" spellcheck="false"></textarea></label>
+        <button id="jwGo" class="primary">Decode</button>
+        <div id="jwOut"></div>
+      </div>
+
+      <div class="hp" id="h-hdr">
+        <p class="hint">Fetches the response headers of a URL and checks the common security headers. Needs the same permission confirmation as Send.</p>
+        <div class="row wrap"><input id="haUrl" class="grow" placeholder="https://your-test-site.example/" /><button id="haGo" class="primary">Audit</button></div>
+        <label class="sw"><input type="checkbox" id="haAuth" /> I own this target or have permission to test it</label>
+        <div id="haOut"></div>
+      </div>
+
+      <div class="hp" id="h-lib"><div id="libBody"></div></div>
+    </section>
+
+    <section id="p-about" class="panel">
+      <h2>About &amp; limits</h2>
+      <ul class="plain">
+        <li>Filter lists are converted to the browser's declarativeNetRequest format. That engine cannot run scriptlets, procedural cosmetic filters or regex filters, so this is <b>not</b> a full uBlock Origin replacement.</li>
+        <li>Script control is a CSP-based approximation of NoScript, not a clone. It does not filter plugins by MIME type per site beyond the options shown.</li>
+        <li>Learned trackers use cookie evidence seen locally. It is less thorough than Privacy Badger.</li>
+        <li>Scam checks are heuristics and can be wrong in both directions.</li>
+        <li>The toolkit is a small subset of HackBar-style helpers. It does not run scans or exploits.</li>
+        <li>Everything is stored on this device. Nothing here is uploaded.</li>
+      </ul>
+      <p class="hint">Filter data derived from EasyList and EasyPrivacy (CC BY-SA 3.0 / GPLv3+). See THIRD_PARTY_NOTICES.md.</p>
+    </section>
+  </main>
+  <script src="../core/suite-rules.js"></script>
+  <script src="../core/hackbar-core.js"></script>
+  <script src="suite.js"></script>
+</body>
+</html>

@@ -43,6 +43,7 @@ You can also **right-click any link** on any webpage (WhatsApp Web, Gmail, Disco
 - **Zero browsing history uploaded** — core protection runs 100% offline.
 - **Host access**: content scripts run on http/https pages to check links and block clipboard hijacking, and Chrome requires the same host access for the tracking-parameter cleaner and HTTPS-First redirect rules. Page content is analysed on the device and is never uploaded.
 - **Permission-scoped access**: required browser permissions support downloads, storage, active tabs, notifications, context menus and WebRTC privacy settings. Optional cookie, browsing-data and per-site host permissions are requested only when you invoke those tools.
+- **Guard Suite permissions (v2.4.0)**: `webRequest` (read-only: counts blocked requests and spots tracking cookies, kept in memory/local storage) and `scripting` (injects hide-ad-box CSS). Request logs stay on the device.
 - **Trusted Sites Allowlist**: 1-click campus/intranet allowlist for college lab portals while still blocking critical disguised files (`.pdf.exe`, RTLO, MIME mismatch).
 - **Sender privilege separation**: content scripts can only read config and save their own tab report; settings, imports, and download actions require extension pages.
 - **No `web_accessible_resources`** — reduces website fingerprinting exposure; warning banners render inside isolated Shadow DOM.
@@ -185,3 +186,26 @@ The bundled list is intentionally conservative and finite; it is not a full Brav
 - **Custom ad filters:** import up to 1,000 domain entries in plain-domain, hosts-file, or basic `||domain^` form. They block third-party requests only. Full EasyList syntax, cosmetic filters, and remote auto-updating subscriptions are not supported.
 
 These controls are local-first. HTTPS-first, cookie blocking, and annoyance filtering are opt-in because they can affect compatibility. Tracking cleanup and the curated third-party ruleset are enabled by default and can be disabled in the popup.
+
+## Guard Suite (v2.4.0)
+
+Adds the useful parts of uBlock Origin, NoScript, Privacy Badger, Malwarebytes Browser Guard and HackBar, plus a few gap-fillers. Open **Control Center** from the popup's *Site* tab.
+
+| Area | What it does |
+|---|---|
+| Filter lists | EasyList/EasyPrivacy-derived rules compiled to the browser's declarativeNetRequest engine (~10k network rules, ~13k generic + per-site hide rules), cryptominer rules, and your own filters (`\|\|host^`, `@@`, `$third-party`, resource types, `##selector`). |
+| Site firewall | uBlock-style per-site rules for a destination and resource type. Allow beats block. Per-site "turn blocking off". |
+| Script control | NoScript-style Trusted / Untrusted / Custom per site, or strict default-deny, enforced through a Content-Security-Policy header. |
+| Learned trackers | Privacy Badger-style: a third party that carries an identifying cookie on 3+ sites is blocked; domains many sites depend on only lose their cookies. Manual overrides. |
+| Scam guard | Page warnings for tech-support scams, look-alike login forms, fake update lures, fake pop-up windows (browser-in-the-browser), cryptominer scripts; blocks notification prompts the page raises without a click. |
+| Privacy | Global Privacy Control, optional Do Not Track and Referer trimming, tracking-redirect unwrapping on links, canvas-fingerprint counting. |
+| Toolkit | Request builder with canary reflection check, encoders/decoders, MD5/SHA/HMAC, JWT decoder, security-header audit, harmless test strings. For sites you own or may test. |
+
+### Honest limits
+- Chrome's Manifest V3 engine cannot run uBlock's scriptlets, procedural cosmetic filters or regex filters. Those lines are skipped, so this is **not** a full uBlock Origin replacement.
+- Script control is a CSP approximation of NoScript, and tracker learning uses only cookies this browser has seen. Neither matches the originals' depth.
+- Scam checks are heuristics and can be wrong either way. Hints sent from the page world can be spoofed by a hostile page, so they only drive warnings and counters.
+- The toolkit is a small subset of HackBar-style helpers. It runs no scans or exploits.
+- Everything stays on your device.
+
+Filter data is derived from EasyList and EasyPrivacy; see `THIRD_PARTY_NOTICES.md`. Rebuild with `node scripts/build-filter-rulesets.js --dir <folder with downloaded lists>`.
