@@ -156,3 +156,22 @@ SafeLink Guardian also includes a local-first manual QA workspace. Open it from 
 
 After merging the feature pull request, download the repository ZIP, extract it, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the extracted repository folder. The extension remains usable without deploying the optional reputation backend.
 
+
+
+## Ad & Tracker Shields
+
+SafeLink Guardian includes a local Manifest V3 declarative network ruleset for known third-party advertising and analytics domains. It is enabled by default and can be paused globally or for the current website from the popup. Per-site exceptions are stored locally and applied as higher-priority dynamic allow rules.
+
+The bundled list is intentionally conservative and finite; it is not a full Brave Shields or EasyList replacement. Some ads, first-party promotions, new domains, YouTube/video ads, and server-side ads may remain. The extension does not claim Brave's browser-native fingerprint randomization, CNAME uncloaking, bounce-tracking protections, or full cookie partitioning. Reload the current page after changing its per-site Shields setting.
+
+
+## Privacy Shields Plus (v2.3.0)
+
+- **Tracking parameter cleaner:** strips a curated set of common campaign and click IDs from top-level navigation URLs. Some sites may use these parameters for legitimate attribution or navigation.
+- **HTTPS-First Mode:** optional top-level HTTP-to-HTTPS upgrade. It is off by default because HTTP-only sites and local development environments may fail.
+- **Third-party cookie control:** uses Chrome's browser-wide privacy preference when supported. It saves and restores the previous value when toggled off; sign-in and embedded services can be affected.
+- **Annoyance filter:** optional cosmetic hiding for a small set of common ad/consent selectors. It does not click consent buttons or guarantee removal of all overlays.
+- **Element blocker:** click an element to save a per-site CSS hiding rule. Up to 50 selectors are stored per host; use Clear Site Rules to undo.
+- **Custom ad filters:** import up to 1,000 domain entries in plain-domain, hosts-file, or basic `||domain^` form. They block third-party requests only. Full EasyList syntax, cosmetic filters, and remote auto-updating subscriptions are not supported.
+
+These controls are local-first. HTTPS-first, cookie blocking, and annoyance filtering are opt-in because they can affect compatibility. Tracking cleanup and the curated third-party ruleset are enabled by default and can be disabled in the popup.

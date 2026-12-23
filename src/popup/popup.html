@@ -83,6 +83,42 @@
         </label>
       </div>
 
+      <div class="toggles-card shield-adblock-card">
+        <h3 class="section-label">Ad &amp; Tracker Shields</h3>
+        <label class="toggle-row">
+          <div>
+            <strong>Block Ads &amp; Trackers</strong>
+            <span>Local network filtering for known third-party ad and tracking domains</span>
+          </div>
+          <input type="checkbox" id="toggleAdBlock" checked />
+          <span class="switch"></span>
+        </label>
+        <label class="toggle-row compact">
+          <div>
+            <strong>Shields on this website</strong>
+            <span id="siteShieldHost">Open a website to manage its protection</span>
+          </div>
+          <input type="checkbox" id="toggleSiteShield" disabled />
+          <span class="switch"></span>
+        </label>
+        <p id="adBlockStatus" class="small-note" aria-live="polite">Ad and tracker protection is enabled by default.</p>
+      </div>
+
+      <div class="toggles-card">
+        <h3 class="section-label">Privacy Enhancements</h3>
+        <label class="toggle-row compact"><div><strong>Remove Tracking Parameters</strong><span>Strip common campaign IDs from page navigations</span></div><input type="checkbox" id="toggleTrackingCleaner" checked /><span class="switch"></span></label>
+        <label class="toggle-row compact"><div><strong>HTTPS-First Mode</strong><span>Try HTTPS for top-level HTTP navigation; may break HTTP-only sites</span></div><input type="checkbox" id="toggleHttpsFirst" /><span class="switch"></span></label>
+        <label class="toggle-row compact"><div><strong>Block Third-Party Cookies</strong><span>Changes Chrome's browser-wide cookie preference</span></div><input type="checkbox" id="toggleThirdPartyCookies" /><span class="switch"></span></label>
+        <label class="toggle-row compact"><div><strong>Annoyance Filter</strong><span>Hide selected common ad and consent overlays; may affect page layout</span></div><input type="checkbox" id="toggleAnnoyanceFilter" /><span class="switch"></span></label>
+        <p class="small-note" id="privacyEnhancementsStatus" aria-live="polite"></p>
+      </div>
+      <div class="toggles-card">
+        <h3 class="section-label">Element Blocker</h3>
+        <p class="small-note">Choose an unwanted element to hide it on future visits. Rules are stored locally for this website.</p>
+        <div class="quick-actions"><button class="btn btn-soft" id="btnPickElement">Pick Element</button><button class="btn btn-outline" id="btnClearHiddenElements">Clear Site Rules</button></div>
+        <p class="small-note" id="elementBlockerStatus" aria-live="polite"></p>
+      </div>
+
       <div class="quick-actions">
         <button class="btn btn-soft" id="btnRescan">Rescan Page</button>
         <button class="btn btn-primary" id="btnOpenLab">Open Test Lab</button>
@@ -196,6 +232,14 @@
           <button class="btn btn-outline" id="btnClearCustomList">Reset Imported</button>
         </div>
         <div id="importFeedback" class="small-note"></div>
+      </div>
+
+      <div class="card-block">
+        <h3 class="section-label">Custom Ad &amp; Tracker Filters</h3>
+        <p class="small-note">Paste one domain per line, hosts-file entries, or basic ||domain^ rules. Imported rules block third-party requests only. Complex EasyList cosmetic syntax is not supported.</p>
+        <textarea id="customAdFiltersInput" rows="5" class="endpoint-input" placeholder="||ads.example^&#10;tracker.example&#10;0.0.0.0 analytics.example"></textarea>
+        <div class="list-actions"><button class="btn btn-primary" id="btnImportAdFilters">Import Filters</button><button class="btn btn-outline" id="btnClearAdFilters">Clear Imported</button></div>
+        <p class="small-note" id="customAdFiltersStatus" aria-live="polite"></p>
       </div>
 
       <div class="card-block">

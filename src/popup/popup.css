@@ -544,3 +544,15 @@ body {
 }
 
 @media (max-width: 360px) { .tab { font-size: 10px; padding-left: 2px; padding-right: 2px; } }
+
+
+.shield-adblock-card {
+  margin-top: 10px;
+}
+
+.shield-adblock-card .small-note {
+  margin-top: 7px;
+}
+
+
+#customAdFiltersInput{width:100%;min-height:84px;resize:vertical;font-family:var(--sl-mono);font-size:11px}
