@@ -1,0 +1,441 @@
+/* SafeLink Guardian — Guard Suite (background).
+ * uBlock-style filter lists + dynamic firewall + logger, NoScript-style per-site script control,
+ * Privacy Badger-style learning, privacy headers, cosmetic filtering and page-guard signals.
+ * Loaded into the service worker with importScripts(). All state stays on the device.
+ */
+'use strict';
+
+importScripts('../core/filter-parser.js', '../core/suite-rules.js');
+
+(function () {
+  const S = self.SafeLinkSuite;
+  const FP = self.SafeLinkFilterParser;
+  const dnr = chrome.declarativeNetRequest;
+
+  // Dynamic rule id ranges (the older Shields code uses 100000-300000)
+  const RANGES = {
+    custom: { base: 1000000, size: 8000 },
+    paused: { base: 1010000, size: 500 },
+    firewall: { base: 1020000, size: 3000 },
+    noscript: { base: 1030000, size: 2000 },
+    badger: { base: 1040000, size: 3000 },
+    privacy: { base: 1050000, size: 20 }
+  };
+  const STATIC_SETS = { easylist: 'safelink_easylist', easyprivacy: 'safelink_easyprivacy', miners: 'safelink_miners' };
+
+  const DEFAULT_STATE = {
+    lists: { easylist: true, easyprivacy: true, miners: true, cosmetic: true },
+    customFilters: { text: '', rules: 0, cosmetic: 0, unsupported: 0, error: '' },
+    pausedSites: [],
+    firewall: [],
+    noscript: { defaultMode: 'default', sites: {} },
+    badger: { enabled: true, state: S.newBadgerState() },
+    privacy: { gpc: true, dnt: false, trimReferrer: false, linkCleaner: true, canvasDetect: true },
+    guard: { techSupport: true, phishingForm: true, notificationGuard: true, cryptominer: true, bitb: true, fakeUpdate: true }
+  };
+
+  let state = null;
+  let readyPromise = null;
+  let userCosmeticIndex = null;
+  let cosmetic = null; // lazily loaded rules/cosmetic.json -> token maps
+  const tabs = {};       // tabId -> request log
+  const frameCss = {};   // `${tabId}:${frameId}` -> Set(selectors) already injected
+  let tabsDirty = false;
+  let saveTimer = null;
+  let syncTimer = null;
+  let queue = Promise.resolve();
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function deepMerge(base, extra) {
+    const out = Array.isArray(base) ? base.slice() : Object.assign({}, base);
+    if (!extra || typeof extra !== 'object') return out;
+    for (const k of Object.keys(extra)) {
+      if (extra[k] && typeof extra[k] === 'object' && !Array.isArray(extra[k]) && base && typeof base[k] === 'object' && !Array.isArray(base[k])) out[k] = deepMerge(base[k], extra[k]);
+      else out[k] = extra[k];
+    }
+    return out;
+  }
+  function enqueue(fn) { queue = queue.then(fn, fn).catch((e) => console.warn('[SafeLink suite]', e && e.message)); return queue; }
+
+  // ---------------- state ----------------
+  async function load() {
+    const stored = await chrome.storage.local.get('suiteState');
+    state = deepMerge(clone(DEFAULT_STATE), stored.suiteState || {});
+    if (!state.badger.state || !state.badger.state.observed) state.badger.state = S.newBadgerState();
+    if (chrome.storage.session) {
+      try { const t = await chrome.storage.session.get('gsTabs'); if (t.gsTabs) Object.assign(tabs, t.gsTabs); } catch (_) { /* ignore */ }
+    }
+    rebuildUserCosmetic();
+  }
+  function ready() { if (!readyPromise) readyPromise = load().then(() => syncAll()); return readyPromise; }
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { chrome.storage.local.set({ suiteState: state }).catch(() => {}); }, 400);
+  }
+  function scheduleSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => { syncAll(); }, 300); }
+  function persistTabsSoon() {
+    if (tabsDirty || !chrome.storage.session) return;
+    tabsDirty = true;
+    setTimeout(() => { tabsDirty = false; chrome.storage.session.set({ gsTabs: tabs }).catch(() => {}); }, 1500);
+  }
+
+  // ---------------- DNR sync ----------------
+  async function replaceRange(range, specs) {
+    const existing = await dnr.getDynamicRules();
+    const remove = existing.filter((r) => r.id >= range.base && r.id < range.base + range.size).map((r) => r.id);
+    const rules = S.assignIds(specs, range.base, range.size);
+    try {
+      await dnr.updateDynamicRules({ removeRuleIds: remove, addRules: rules });
+      return { applied: rules.length, rejected: 0 };
+    } catch (err) {
+      // Some user-supplied rules may be invalid: keep the valid ones by bisecting.
+      await dnr.updateDynamicRules({ removeRuleIds: remove, addRules: [] });
+      let good = [], bad = 0;
+      async function tryAdd(list) {
+        if (!list.length) return;
+        try { await dnr.updateDynamicRules({ addRules: list }); good = good.concat(list); }
+        catch (e) {
+          if (list.length === 1) { bad++; return; }
+          const mid = list.length >> 1; await tryAdd(list.slice(0, mid)); await tryAdd(list.slice(mid));
+        }
+      }
+      await tryAdd(rules);
+      return { applied: good.length, rejected: bad };
+    }
+  }
+
+  function customRules() {
+    const t = state.customFilters.text || '';
+    if (!t.trim()) return { rules: [], stats: null };
+    const parsed = FP.parseList(t, { allowBareDomains: true });
+    const conv = FP.toDnrRules(parsed.network, { maxRules: RANGES.custom.size });
+    return { rules: conv.rules.map((r) => { const { id, ...rest } = r; return rest; }), stats: parsed.stats, parsed };
+  }
+
+  function rebuildUserCosmetic() {
+    const t = (state && state.customFilters.text) || '';
+    userCosmeticIndex = null;
+    if (!t.trim()) return;
+    userCosmeticIndex = FP.buildCosmeticIndex(FP.parseList(t, { allowBareDomains: true }).cosmetic);
+  }
+
+  async function syncStatic() {
+    if (!state) await ready();
+    if (!dnr) return;
+    let masterOn = true;
+    try { const s = await chrome.storage.local.get('settings'); masterOn = !s.settings || s.settings.adBlockEnabled !== false; } catch (_) {}
+    const enable = [], disable = [];
+    const active = await dnr.getEnabledRulesets();
+    for (const key of Object.keys(STATIC_SETS)) {
+      const want = !!state.lists[key] && (key === 'miners' ? true : masterOn);
+      const id = STATIC_SETS[key];
+      if (want && !active.includes(id)) enable.push(id); else if (!want && active.includes(id)) disable.push(id);
+    }
+    if (enable.length || disable.length) await dnr.updateEnabledRulesets({ enableRulesetIds: enable, disableRulesetIds: disable });
+  }
+
+  function syncAll() {
+    return enqueue(async () => {
+      if (!state) await load();
+      if (!dnr) return;
+      await syncStatic();
+      const out = {};
+      const cr = customRules();
+      out.custom = await replaceRange(RANGES.custom, cr.rules);
+      if (cr.stats) {
+        state.customFilters.rules = out.custom.applied;
+        state.customFilters.cosmetic = cr.stats.cosmeticGeneric + cr.stats.cosmeticSpecific;
+        state.customFilters.unsupported = cr.stats.unsupported + out.custom.rejected;
+      } else { state.customFilters.rules = 0; state.customFilters.cosmetic = 0; state.customFilters.unsupported = 0; }
+      await replaceRange(RANGES.paused, S.buildPausedRules(state.pausedSites));
+      await replaceRange(RANGES.firewall, S.buildFirewallRules(state.firewall));
+      await replaceRange(RANGES.noscript, S.buildNoscriptRules(state.noscript));
+      await replaceRange(RANGES.badger, state.badger.enabled ? S.buildBadgerRules(state.badger.state) : []);
+      await replaceRange(RANGES.privacy, S.buildPrivacyHeaderRules(state.privacy));
+      scheduleSave();
+    });
+  }
+
+  // ---------------- per-tab request log (logger + NoScript domain table) ----------------
+  function newTab(host, url) { return { host, url, t: Date.now(), blocked: 0, domains: {}, blockedList: [], signals: { fp: 0, notif: 0 }, guard: null, hidden: 0 }; }
+  function tabTop(tabId) { return tabs[tabId] ? tabs[tabId].host : ''; }
+
+  const TYPE_LABEL = { script: 'script', image: 'image', stylesheet: 'css', xmlhttprequest: 'xhr', sub_frame: 'frame', media: 'media', font: 'font', ping: 'ping', websocket: 'xhr', object: 'other', other: 'other' };
+
+  if (chrome.webRequest) {
+    const filter = { urls: ['http://*/*', 'https://*/*'] };
+    chrome.webRequest.onBeforeRequest.addListener((d) => {
+      if (d.tabId < 0) return;
+      let u; try { u = new URL(d.url); } catch (_) { return; }
+      const host = u.hostname.toLowerCase().replace(/^www\./, '');
+      if (d.type === 'main_frame') {
+        tabs[d.tabId] = newTab(host, d.url);
+        for (const k of Object.keys(frameCss)) if (k.startsWith(d.tabId + ':')) delete frameCss[k];
+        persistTabsSoon();
+        return;
+      }
+      const t = tabs[d.tabId];
+      if (!t) return;
+      const e = t.domains[host] || (t.domains[host] = { third: S.isThirdParty(host, t.host), types: {}, blocked: 0 });
+      const label = TYPE_LABEL[d.type] || 'other';
+      e.types[label] = (e.types[label] || 0) + 1;
+      persistTabsSoon();
+    }, filter);
+
+    chrome.webRequest.onErrorOccurred.addListener((d) => {
+      if (d.tabId < 0 || d.error !== 'net::ERR_BLOCKED_BY_CLIENT') return;
+      const t = tabs[d.tabId];
+      if (!t) return;
+      let u; try { u = new URL(d.url); } catch (_) { return; }
+      const host = u.hostname.toLowerCase().replace(/^www\./, '');
+      t.blocked++;
+      if (t.domains[host]) t.domains[host].blocked++;
+      if (t.blockedList.length < 300) t.blockedList.push({ host, path: (u.pathname + u.search).slice(0, 80), type: TYPE_LABEL[d.type] || 'other', ts: Date.now() });
+      persistTabsSoon();
+    }, filter);
+
+    // Privacy Badger-style evidence: identifying cookies in third-party requests/responses
+    function evidence(d, isSet) {
+      if (!state || !state.badger.enabled || d.tabId < 0 || d.type === 'main_frame') return;
+      const t = tabs[d.tabId];
+      if (!t) return;
+      let host; try { host = new URL(d.url).hostname; } catch (_) { return; }
+      if (!S.isThirdParty(host, t.host)) return;
+      const headers = (isSet ? d.responseHeaders : d.requestHeaders) || [];
+      const want = isSet ? 'set-cookie' : 'cookie';
+      const found = headers.some((h) => h.name && h.name.toLowerCase() === want && S.hasIdentifyingCookie(h.value, isSet));
+      if (found) learn(t.host, host);
+    }
+    try {
+      chrome.webRequest.onSendHeaders.addListener((d) => evidence(d, false), filter, ['requestHeaders', 'extraHeaders']);
+      chrome.webRequest.onHeadersReceived.addListener((d) => evidence(d, true), filter, ['responseHeaders', 'extraHeaders']);
+    } catch (e) { console.warn('[SafeLink suite] cookie evidence listeners unavailable', e && e.message); }
+  }
+
+  function learn(firstHost, thirdHost) {
+    const res = S.recordTracking(state.badger.state, firstHost, thirdHost);
+    if (res.changed) scheduleSave();
+    if (res.decision) scheduleSync();
+  }
+
+  if (chrome.tabs && chrome.tabs.onRemoved) chrome.tabs.onRemoved.addListener((tabId) => { delete tabs[tabId]; persistTabsSoon(); });
+
+  // ---------------- cosmetic filtering ----------------
+  async function loadCosmetic() {
+    if (cosmetic) return cosmetic;
+    try {
+      const res = await fetch(chrome.runtime.getURL('rules/cosmetic.json'));
+      const j = await res.json();
+      const byId = new Map(), byClass = new Map();
+      const add = (m, k, sel) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(sel); };
+      for (const sel of j.generic || []) {
+        let m;
+        if ((m = /^(?:[a-z]+)?\.([A-Za-z0-9_-]+)$/.exec(sel))) add(byClass, m[1], sel);
+        else if ((m = /^(?:[a-z]+)?#([A-Za-z0-9_-]+)$/.exec(sel))) add(byId, m[1], sel);
+      }
+      cosmetic = { index: j, byId, byClass };
+    } catch (e) { cosmetic = { index: { generic: [], specific: {}, unhideGeneric: [], unhideSpecific: {}, exceptHosts: {} }, byId: new Map(), byClass: new Map() }; }
+    return cosmetic;
+  }
+
+  async function handleCosmetic(sender, msg) {
+    if (!state.lists.cosmetic || !sender.tab) return { ok: true, count: 0 };
+    let host = '';
+    try { host = new URL(sender.url || sender.tab.url).hostname.toLowerCase().replace(/^www\./, ''); } catch (_) { return { ok: false }; }
+    let topHost = tabTop(sender.tab.id) || host;
+    if (state.pausedSites.some((p) => topHost === p || topHost.endsWith('.' + p))) return { ok: true, count: 0 };
+    const c = await loadCosmetic();
+    const key = sender.tab.id + ':' + (sender.frameId || 0);
+    const done = frameCss[key] || (frameCss[key] = new Set());
+    const want = new Set();
+    if (msg.first) {
+      FP.selectorsForHost(c.index, host, { includeGeneric: false }).forEach((s) => want.add(s));
+      if (userCosmeticIndex) FP.selectorsForHost(userCosmeticIndex, host, { includeGeneric: true }).forEach((s) => want.add(s));
+    }
+    const hidden = new Set((c.index.unhideGeneric || []).concat(...Object.keys(c.index.unhideSpecific || {}).filter((d) => host === d || host.endsWith('.' + d)).map((d) => c.index.unhideSpecific[d])));
+    for (const id of (msg.ids || []).slice(0, 3000)) (c.byId.get(id) || []).forEach((s) => want.add(s));
+    for (const cl of (msg.classes || []).slice(0, 3000)) (c.byClass.get(cl) || []).forEach((s) => want.add(s));
+    const fresh = Array.from(want).filter((s) => !done.has(s) && !hidden.has(s) && !/[{};\\]/.test(s));
+    if (!fresh.length) return { ok: true, count: 0 };
+    fresh.forEach((s) => done.add(s));
+    try {
+      await chrome.scripting.insertCSS({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, origin: 'USER', css: FP.selectorsToCss(fresh) });
+    } catch (e) { return { ok: false, error: e.message }; }
+    const t = tabs[sender.tab.id]; if (t) { t.hidden += fresh.length; persistTabsSoon(); }
+    return { ok: true, count: fresh.length };
+  }
+
+  // ---------------- messages ----------------
+  function isExtensionPage(sender) {
+    return !!sender && sender.id === chrome.runtime.id && (!sender.tab || (typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''))));
+  }
+  function siteOfTab(tab) {
+    try { const u = new URL(tab.url); return /^https?:$/.test(u.protocol) ? u.hostname.toLowerCase().replace(/^www\./, '') : ''; } catch (_) { return ''; }
+  }
+  async function activeTab(tabId) {
+    if (Number.isInteger(tabId) && tabId >= 0) { try { return await chrome.tabs.get(tabId); } catch (_) { return null; } }
+    const list = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return list.find((t) => /^https?:/.test(t.url || '')) || list[0] || null;
+  }
+  function cleanHost(h) { return S.sanitizeDomain(h); }
+
+  function siteSummary(tab) {
+    const host = siteOfTab(tab);
+    const t = tabs[tab.id];
+    const ns = state.noscript.sites[host] || { mode: 'default' };
+    const rows = [];
+    if (t) {
+      for (const [d, e] of Object.entries(t.domains)) rows.push({ host: d, third: e.third, blocked: e.blocked, types: e.types,
+        fw: state.firewall.filter((f) => f.site === host && f.dest === d).map((f) => ({ type: f.type, action: f.action })),
+        badger: S.badgerDecision(state.badger.state, d) });
+      rows.sort((a, b) => (b.third - a.third) || (b.blocked - a.blocked) || a.host.localeCompare(b.host));
+    }
+    return { ok: true, tabId: tab.id, host, url: tab.url, supported: !!host, paused: state.pausedSites.includes(host),
+      noscript: { mode: ns.mode || 'default', custom: ns.custom || null, defaultMode: state.noscript.defaultMode },
+      blocked: t ? t.blocked : 0, hidden: t ? t.hidden : 0, thirdParties: rows.filter((r) => r.third).length, domains: rows.slice(0, 80),
+      signals: t ? t.signals : { fp: 0, notif: 0 }, guard: t ? t.guard : null };
+  }
+
+  const SETTABLE = {
+    'lists.easylist': 'boolean', 'lists.easyprivacy': 'boolean', 'lists.miners': 'boolean', 'lists.cosmetic': 'boolean',
+    'badger.enabled': 'boolean', 'privacy.gpc': 'boolean', 'privacy.dnt': 'boolean', 'privacy.trimReferrer': 'boolean',
+    'privacy.linkCleaner': 'boolean', 'privacy.canvasDetect': 'boolean',
+    'guard.techSupport': 'boolean', 'guard.phishingForm': 'boolean', 'guard.notificationGuard': 'boolean', 'guard.cryptominer': 'boolean',
+    'guard.bitb': 'boolean', 'guard.fakeUpdate': 'boolean'
+  };
+  function setPath(path, value) {
+    const parts = path.split('.');
+    let o = state;
+    for (let i = 0; i < parts.length - 1; i++) o = o[parts[i]];
+    o[parts[parts.length - 1]] = value;
+  }
+
+  function addToList(list, value, max) { if (!list.includes(value)) { if (list.length >= max) return false; list.push(value); } return true; }
+
+  async function handle(message, sender) {
+    await ready();
+    const type = message.type;
+    const privileged = isExtensionPage(sender);
+
+    // content-script messages
+    if (type === 'GS_COSMETIC') return handleCosmetic(sender, message);
+    if (type === 'GS_PAGE_CONFIG') {
+      let host = ''; try { host = new URL(sender.tab.url).hostname.toLowerCase().replace(/^www\./, ''); } catch (_) {}
+      const paused = state.pausedSites.includes(host);
+      let trusted = false, urlRisk = 0;
+      try {
+        if (typeof ensureInitialized === 'function') await ensureInitialized();
+        if (typeof cachedTrustedData !== 'undefined' && cachedTrustedData) {
+          const a = SafeLinkAnalyzer.analyzeUrl(sender.tab.url, { threatList: getEffectiveThreatList(), trustedData: cachedTrustedData });
+          trusted = !!a.isTrusted || (typeof isHostAllowlisted === 'function' && isHostAllowlisted(host));
+          urlRisk = a.score || 0;
+        }
+      } catch (_) { /* best effort */ }
+      return { ok: true, guard: state.guard, privacy: state.privacy, paused, cosmeticEnabled: state.lists.cosmetic && !paused, trusted, urlRisk };
+    }
+    if (type === 'GS_PAGE_SIGNAL') {
+      if (!sender.tab) return { ok: false };
+      const t = tabs[sender.tab.id];
+      if (!t) return { ok: true };
+      if (message.kind === 'fp' && typeof message.scriptUrl === 'string') {
+        t.signals.fp++;
+        let h = ''; try { h = new URL(message.scriptUrl).hostname; } catch (_) {}
+        if (h && state.badger.enabled && state.privacy.canvasDetect && S.isThirdParty(h, t.host)) learn(t.host, h);
+      } else if (message.kind === 'notif-blocked') t.signals.notif++;
+      else if (message.kind === 'guard' && message.report && typeof message.report === 'object') {
+        t.guard = { score: Number(message.report.score) || 0, reasons: (message.report.reasons || []).slice(0, 6).map((r) => ({ code: String(r.code || '').slice(0, 40), title: String(r.title || '').slice(0, 120) })), ts: Date.now() };
+      }
+      persistTabsSoon();
+      return { ok: true };
+    }
+
+    if (!privileged) return { ok: false, error: 'Unauthorized sender.' };
+
+    switch (type) {
+      case 'GS_GET_STATE': {
+        return { ok: true, state: { lists: state.lists, customFilters: state.customFilters, pausedSites: state.pausedSites, firewall: state.firewall,
+          noscript: state.noscript, badger: { enabled: state.badger.enabled, rows: S.badgerSummary(state.badger.state).slice(0, 500), threshold: S.BADGER_THRESHOLD },
+          privacy: state.privacy, guard: state.guard } };
+      }
+      case 'GS_GET_SITE': { const tab = await activeTab(message.tabId); return tab ? siteSummary(tab) : { ok: false, error: 'No active tab.' }; }
+      case 'GS_SET': {
+        const kind = SETTABLE[message.path];
+        if (!kind || typeof message.value !== kind) return { ok: false, error: 'Invalid setting.' };
+        setPath(message.path, message.value);
+        scheduleSave(); scheduleSync();
+        return { ok: true };
+      }
+      case 'GS_SET_PAUSED': {
+        const h = cleanHost(message.host); if (!h) return { ok: false, error: 'Invalid site.' };
+        state.pausedSites = state.pausedSites.filter((x) => x !== h);
+        if (message.paused) addToList(state.pausedSites, h, RANGES.paused.size);
+        scheduleSave(); await syncAll(); return { ok: true };
+      }
+      case 'GS_SET_NOSCRIPT': {
+        const h = cleanHost(message.host); if (!h) return { ok: false, error: 'Invalid site.' };
+        const mode = message.mode;
+        if (!['trusted', 'default', 'untrusted', 'custom'].includes(mode)) return { ok: false, error: 'Invalid mode.' };
+        if (mode === 'default') delete state.noscript.sites[h];
+        else {
+          const entry = { mode };
+          if (mode === 'custom') {
+            const c = message.custom || {};
+            entry.custom = { scriptsFirstParty: c.scriptsFirstParty !== false, scriptsThirdParty: !!c.scriptsThirdParty, inline: c.inline !== false, eval: c.eval !== false,
+              objects: !!c.objects, frames: c.frames !== false, media: c.media !== false, fonts: c.fonts !== false,
+              allowDomains: (Array.isArray(c.allowDomains) ? c.allowDomains : []).map(cleanHost).filter(Boolean).slice(0, 50) };
+          }
+          if (Object.keys(state.noscript.sites).length >= RANGES.noscript.size / 2 && !state.noscript.sites[h]) return { ok: false, error: 'Too many site rules.' };
+          state.noscript.sites[h] = entry;
+        }
+        scheduleSave(); await syncAll(); return { ok: true };
+      }
+      case 'GS_SET_NS_DEFAULT': {
+        if (!['default', 'strict'].includes(message.mode)) return { ok: false, error: 'Invalid mode.' };
+        state.noscript.defaultMode = message.mode; scheduleSave(); await syncAll(); return { ok: true };
+      }
+      case 'GS_FIREWALL_SET': {
+        const e = message.entry || {};
+        const entry = { site: e.site === '*' ? '*' : cleanHost(e.site), dest: e.dest === '*' ? '*' : cleanHost(e.dest), type: e.type, party: e.party || 'any', action: e.action };
+        if (!entry.site || !entry.dest || !S.buildFirewallRules([entry]).length) return { ok: false, error: 'Invalid rule.' };
+        // one cell per site/dest/type
+        state.firewall = state.firewall.filter((x) => !(x.site === entry.site && x.dest === entry.dest && x.type === entry.type));
+        if (message.remove !== true) { if (state.firewall.length >= RANGES.firewall.size) return { ok: false, error: 'Too many firewall rules.' }; state.firewall.push(entry); }
+        scheduleSave(); await syncAll(); return { ok: true };
+      }
+      case 'GS_FIREWALL_CLEAR': { state.firewall = []; scheduleSave(); await syncAll(); return { ok: true }; }
+      case 'GS_BADGER_OVERRIDE': {
+        const d = S.registrableDomain(cleanHost(message.domain)); if (!d) return { ok: false, error: 'Invalid domain.' };
+        if (!message.action) delete state.badger.state.overrides[d];
+        else if (['allow', 'block', 'cookieblock'].includes(message.action)) state.badger.state.overrides[d] = message.action;
+        else return { ok: false, error: 'Invalid action.' };
+        scheduleSave(); await syncAll(); return { ok: true };
+      }
+      case 'GS_BADGER_CLEAR': { state.badger.state = S.newBadgerState(); scheduleSave(); await syncAll(); return { ok: true }; }
+      case 'GS_CUSTOM_FILTERS_SET': {
+        const text = String(message.text || '');
+        if (text.length > 400000) return { ok: false, error: 'Filter text is too large (400 KB max).' };
+        state.customFilters.text = text; rebuildUserCosmetic(); await syncAll();
+        return { ok: true, customFilters: state.customFilters };
+      }
+      case 'GS_LOG_GET': {
+        const tab = await activeTab(message.tabId); const t = tab && tabs[tab.id];
+        return { ok: true, host: t ? t.host : '', blocked: t ? t.blocked : 0, list: t ? t.blockedList.slice(-300).reverse() : [] };
+      }
+      case 'GS_LOG_TABS': {
+        const all = await chrome.tabs.query({});
+        return { ok: true, tabs: all.filter((x) => /^https?:/.test(x.url || '')).map((x) => ({ id: x.id, title: (x.title || x.url).slice(0, 60), host: siteOfTab(x) })) };
+      }
+      default: return { ok: false, error: 'Unsupported suite message.' };
+    }
+  }
+
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (!message || typeof message.type !== 'string' || !message.type.startsWith('GS_')) return false;
+    handle(message, sender).then(sendResponse, (e) => sendResponse({ ok: false, error: (e && e.message) || 'Suite error' }));
+    return true;
+  });
+
+  chrome.runtime.onInstalled.addListener(() => { ready(); });
+  ready();
+  self.SafeLinkSuiteBg = { syncStatic, syncAll, ready };
+})();
