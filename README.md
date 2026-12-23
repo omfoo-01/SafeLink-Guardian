@@ -209,3 +209,24 @@ Adds the useful parts of uBlock Origin, NoScript, Privacy Badger, Malwarebytes B
 - Everything stays on your device.
 
 Filter data is derived from EasyList and EasyPrivacy; see `THIRD_PARTY_NOTICES.md`. Rebuild with `node scripts/build-filter-rulesets.js --dir <folder with downloaded lists>`.
+
+## Browsers and phones
+
+Run `npm run build` to create `dist/chromium` and `dist/firefox` from the same source (only the manifest differs).
+
+| Browser | How | Status |
+|---|---|---|
+| Chrome, Edge, Brave, Opera, Vivaldi, Arc (desktop) | Load `dist/chromium` (or the repo root) as an unpacked extension | Tested in Chromium |
+| Firefox desktop 128+ | `dist/firefox` via `about:debugging` or a signed build | Manifest passes `web-ext lint` with 0 errors. **Not run in Firefox yet.** Firefox asks you to grant site access after install. |
+| Firefox for Android 128+ | Same Firefox package | Not run on a phone yet. The popup fits narrow screens. |
+| Kiwi / Lemur (Chromium on Android) | Load the Chromium build | Not run on a phone yet |
+| Chrome for Android, iOS Safari/Chrome | Not possible: these browsers do not run extensions | n/a |
+
+Known differences: Firefox has no `downloads.onDeterminingFilename`, so pausing a download while it is being named does not work there (the download is still inspected afterwards). Mozilla's linter also flags the miner names inside the block lists; that is a false positive for a blocklist.
+
+## Data handling
+
+- Settings you choose (allow-list, per-site script rules, firewall rules, custom filters, hidden elements) and four counters are kept in local extension storage, and can be cleared from the popup.
+- Download warnings, per-tab block logs and the "tracker seen on these sites" lists are kept in **session storage only** and disappear when the browser closes. They are never written to disk and never sent anywhere.
+- Learned tracker domains are stored (public infrastructure, not your history).
+- No analytics, no accounts, no remote code. Optional online checks are off by default.

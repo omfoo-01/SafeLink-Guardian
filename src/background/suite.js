@@ -5,7 +5,7 @@
  */
 'use strict';
 
-importScripts('../core/filter-parser.js', '../core/suite-rules.js');
+if (typeof importScripts === 'function') importScripts('../core/filter-parser.js', '../core/suite-rules.js'); // Firefox loads these through manifest background.scripts
 
 (function () {
   const S = self.SafeLinkSuite;
@@ -63,14 +63,25 @@ importScripts('../core/filter-parser.js', '../core/suite-rules.js');
     state = deepMerge(clone(DEFAULT_STATE), stored.suiteState || {});
     if (!state.badger.state || !state.badger.state.observed) state.badger.state = S.newBadgerState();
     if (chrome.storage.session) {
-      try { const t = await chrome.storage.session.get('gsTabs'); if (t.gsTabs) Object.assign(tabs, t.gsTabs); } catch (_) { /* ignore */ }
+      try {
+        const t = await chrome.storage.session.get(['gsTabs', 'gsObserved']);
+        if (t.gsTabs) Object.assign(tabs, t.gsTabs);
+        if (t.gsObserved && typeof t.gsObserved === 'object') state.badger.state.observed = t.gsObserved;
+      } catch (_) { /* ignore */ }
     }
     rebuildUserCosmetic();
   }
   function ready() { if (!readyPromise) readyPromise = load().then(() => syncAll()); return readyPromise; }
   function scheduleSave() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { chrome.storage.local.set({ suiteState: state }).catch(() => {}); }, 400);
+    saveTimer = setTimeout(() => {
+      // Privacy: which sites you visited (the per-tracker "seen on" lists) is kept in session storage only and is wiped when the browser closes.
+      // Only your own settings and the learned tracker domains (public infrastructure, not your history) are written to disk.
+      const b = state.badger.state;
+      const persisted = Object.assign({}, state, { badger: Object.assign({}, state.badger, { state: Object.assign({}, b, { observed: {} }) }) });
+      chrome.storage.local.set({ suiteState: persisted }).catch(() => {});
+      if (chrome.storage.session) chrome.storage.session.set({ gsObserved: b.observed }).catch(() => {});
+    }, 400);
   }
   function scheduleSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => { syncAll(); }, 300); }
   function persistTabsSoon() {
