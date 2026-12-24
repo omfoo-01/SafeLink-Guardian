@@ -4,8 +4,8 @@
  */
 'use strict';
 
-importScripts('../core/analyzer.js');
-importScripts('suite.js');
+if (typeof importScripts === 'function') importScripts('../core/analyzer.js');
+if (typeof importScripts === 'function') importScripts('suite.js');
 
 const DEFAULT_SETTINGS = {
   urlDomShield: true,
@@ -176,14 +176,13 @@ async function ensureInitialized() {
         const [threatJson, trustedJson, stored] = await Promise.all([
           loadBundledJson('data/threat-lists.json'),
           loadBundledJson('data/trusted-sources.json'),
-          chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'downloadWarnings', 'userAllowlist', 'siteShieldExceptions', 'customAdDomains', 'hiddenElementsByHost'])
+          chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'userAllowlist', 'siteShieldExceptions', 'customAdDomains', 'hiddenElementsByHost'])
         ]);
         cachedThreatList = threatJson;
         cachedTrustedData = trustedJson;
         if (stored.settings) cachedSettings = { ...DEFAULT_SETTINGS, ...stored.settings };
         if (stored.stats) cachedStats = { ...DEFAULT_STATS, ...stored.stats };
         if (stored.customThreatList) customThreatList = stored.customThreatList;
-        if (stored.downloadWarnings) downloadWarnings = stored.downloadWarnings;
         if (Array.isArray(stored.userAllowlist)) userAllowlist = stored.userAllowlist;
         if (Array.isArray(stored.siteShieldExceptions)) siteShieldExceptions = stored.siteShieldExceptions;
         if (Array.isArray(stored.customAdDomains)) customAdDomains = stored.customAdDomains;
@@ -193,8 +192,10 @@ async function ensureInitialized() {
         isInitialized = true;
 
         if (chrome.storage.session) {
-          const sess = await chrome.storage.session.get(['tabReports']);
+          const sess = await chrome.storage.session.get(['tabReports', 'downloadWarnings']);
           if (sess && sess.tabReports) tabReports = sess.tabReports;
+          if (sess && sess.downloadWarnings) downloadWarnings = sess.downloadWarnings;
+          chrome.storage.local.remove('downloadWarnings').catch(() => {}); // clean up data older versions wrote to disk
         }
       } catch (err) {
         console.warn('[SafeLink] Initialization fallback:', err);
@@ -215,7 +216,8 @@ async function persistWarnings() {
     .sort((a, b) => (b[1].timestamp || 0) - (a[1].timestamp || 0))
     .slice(0, 40);
   downloadWarnings = Object.fromEntries(entries);
-  await chrome.storage.local.set({ downloadWarnings });
+  // Privacy: download file names/URLs are session-only (wiped when the browser closes), never written to disk.
+  if (chrome.storage.session) { try { await chrome.storage.session.set({ downloadWarnings }); } catch (_) { /* optional */ } }
 }
 
 async function persistTabReports() {
