@@ -31,7 +31,8 @@
     "privacy",
     "declarativeNetRequest",
     "webRequest",
-    "scripting"
+    "scripting",
+    "alarms"
   ],
   "host_permissions": [
     "http://*/*",

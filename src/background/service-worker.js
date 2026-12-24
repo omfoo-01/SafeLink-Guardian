@@ -124,6 +124,7 @@ let cachedDomainIndex = new Map();
 let cachedSettings = { ...DEFAULT_SETTINGS };
 let cachedStats = { ...DEFAULT_STATS };
 let customThreatList = { domains: [], patterns: [] };
+let refreshedDomains = [];
 let userAllowlist = [];
 let siteShieldExceptions = [];
 let customAdDomains = [];
@@ -159,7 +160,7 @@ function getEffectiveThreatList() {
   }
   return {
     ...base,
-    maliciousDomains: [...(base.maliciousDomains || []), ...(customThreatList.domains || [])],
+    maliciousDomains: [...(base.maliciousDomains || []), ...(customThreatList.domains || []), ...refreshedDomains],
     maliciousUrlPatterns: [...(base.maliciousUrlPatterns || []), ...(customThreatList.patterns || [])]
   };
 }
@@ -176,7 +177,7 @@ async function ensureInitialized() {
         const [threatJson, trustedJson, stored] = await Promise.all([
           loadBundledJson('data/threat-lists.json'),
           loadBundledJson('data/trusted-sources.json'),
-          chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'userAllowlist', 'siteShieldExceptions', 'customAdDomains', 'hiddenElementsByHost'])
+          chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'refreshedThreats', 'userAllowlist', 'siteShieldExceptions', 'customAdDomains', 'hiddenElementsByHost'])
         ]);
         cachedThreatList = threatJson;
         try { // Phishing.Database snapshot (Bloom filter); a missing/corrupt file only disables this extra layer
@@ -187,6 +188,7 @@ async function ensureInitialized() {
         if (stored.settings) cachedSettings = { ...DEFAULT_SETTINGS, ...stored.settings };
         if (stored.stats) cachedStats = { ...DEFAULT_STATS, ...stored.stats };
         if (stored.customThreatList) customThreatList = stored.customThreatList;
+        if (stored.refreshedThreats && Array.isArray(stored.refreshedThreats.domains)) refreshedDomains = stored.refreshedThreats.domains;
         if (Array.isArray(stored.userAllowlist)) userAllowlist = stored.userAllowlist;
         if (Array.isArray(stored.siteShieldExceptions)) siteShieldExceptions = stored.siteShieldExceptions;
         if (Array.isArray(stored.customAdDomains)) customAdDomains = stored.customAdDomains;
@@ -425,6 +427,13 @@ if (chrome.contextMenus && chrome.contextMenus.onClicked) {
     }
   });
 }
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !changes.refreshedThreats) return;
+  const v = changes.refreshedThreats.newValue;
+  refreshedDomains = v && Array.isArray(v.domains) ? v.domains : [];
+  if (isInitialized) rebuildDomainIndex();
+});
 
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureInitialized();

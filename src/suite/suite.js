@@ -58,6 +58,7 @@
       toggleRow('privacy.trimReferrer', 'Hide the referring page from other sites', 'Removes the Referer header on cross-site requests. A few sites may break.', s.privacy.trimReferrer),
       toggleRow('privacy.linkCleaner', 'Unwrap tracking redirects in links', 'Links like google.com/url?q=… go straight to the destination', s.privacy.linkCleaner),
       toggleRow('privacy.fpShield', 'Fingerprint shield', 'Adds invisible noise to canvas and offline-audio read-backs so trackers cannot recognise you. Turn off for a site that misbehaves (photo editors, some captchas).', s.privacy.fpShield),
+      toggleRow('privacy.refreshLists', 'Daily malware-list refresh (online, off by default)', 'Once a day downloads a public list of malware hostnames (URLhaus) from GitHub so protection stays current. Nothing about you is sent, but GitHub sees your IP like any website would. The list is public data and is deleted if you turn this off.', s.privacy.refreshLists),
       toggleRow('privacy.canvasDetect', 'Count canvas-fingerprinting attempts', 'Feeds the tracker learner and the site panel', s.privacy.canvasDetect));
   }
 
