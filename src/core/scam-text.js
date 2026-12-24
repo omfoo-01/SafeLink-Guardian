@@ -125,6 +125,7 @@
   }
 
   function verdictFor(score) { return score >= 50 ? 'risky' : score >= 20 ? 'cant_tell' : 'no_signs'; }
+  const DISCLAIMER = 'This result comes from programmed rules, so it is a guess and can be wrong in both directions. Use it as a prompt to check, not as proof.';
   const VERDICT_TEXT = {
     risky: { label: 'Risky: stop and verify', action: 'Do not pay, click, install or share any code. Hang up. Call the organisation on the number printed on your card or on its official website. If money was already sent, call 1930 at once.' },
     cant_tell: { label: "Can't tell: pause and check", action: 'Some warning signs are present. Do not act yet. Ask a family member, or check with the organisation using a number you look up yourself. If unsure, call 1930.' },
@@ -139,7 +140,7 @@
     // several different strong signals together are decisive
     if (uniq.filter((r) => r.points >= 35).length >= 2) score = Math.max(score, 60);
     const verdict = verdictFor(score);
-    return Object.assign({ verdict, label: VERDICT_TEXT[verdict].label, action: VERDICT_TEXT[verdict].action, score, reasons: uniq, help: OFFICIAL }, extra || {});
+    return Object.assign({ disclaimer: DISCLAIMER, verdict, label: VERDICT_TEXT[verdict].label, action: VERDICT_TEXT[verdict].action, score, reasons: uniq, help: OFFICIAL }, extra || {});
   }
 
   function analyzeMessage(text) {
@@ -205,7 +206,7 @@
     for (const q of QUICK_QUESTIONS) { a[q.id] = !!(answers && answers[q.id]); if (a[q.id]) yes++; }
     const reasons = QUICK_QUESTIONS.filter((q) => a[q.id]).map((q) => ({ code: 'Q_' + q.id.toUpperCase(), title: q.en, detail: '', points: 20 }));
     let verdict = yes >= 3 || (a.asks && yes >= 2) || (a.claims && a.isolate) ? 'risky' : yes >= 1 ? 'cant_tell' : 'no_signs';
-    return { verdict, label: VERDICT_TEXT[verdict].label, action: VERDICT_TEXT[verdict].action, yes, reasons, help: OFFICIAL };
+    return { disclaimer: DISCLAIMER, verdict, label: VERDICT_TEXT[verdict].label, action: VERDICT_TEXT[verdict].action, yes, reasons, help: OFFICIAL };
   }
 
   // ---------- After-fraud first-hour checklist (Golden Hour) ----------
@@ -246,5 +247,5 @@
     return head + res.label + '.' + tail;
   }
 
-  return { analyzeMessage, analyzeJobOffer, quickCheck, QUICK_QUESTIONS, AFTER_STEPS, evidencePack, familyMessage, extractLinks, BRANDS, OFFICIAL, RULES, JOB_RULES, VERDICT_TEXT };
+  return { DISCLAIMER, analyzeMessage, analyzeJobOffer, quickCheck, QUICK_QUESTIONS, AFTER_STEPS, evidencePack, familyMessage, extractLinks, BRANDS, OFFICIAL, RULES, JOB_RULES, VERDICT_TEXT };
 });

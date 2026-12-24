@@ -236,7 +236,7 @@
       const hoverDetail = urlAnalysis.reasons[0] ? ' — ' + urlAnalysis.reasons[0].title : '';
       a.title = '[SafeLink Guardian] ' + hoverVerdict +
         ' · Local risk score ' + urlAnalysis.score + '/100' + hoverDetail +
-        '. No local match does not guarantee safety.' +
+        '. This is a guess from programmed rules and can be wrong; no match does not guarantee safety.' +
         (a.dataset.safelinkOriginalTitle ? ' | ' + a.dataset.safelinkOriginalTitle : '');
 
 

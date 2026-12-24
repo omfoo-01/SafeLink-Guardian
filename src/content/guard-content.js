@@ -187,7 +187,7 @@
       </style>
       <div class="bar" role="alert"><div><div class="t">SafeLink Guardian: ${crit ? 'Critical' : 'High'} risk page (${res.score}/100)</div>
         <ul class="r">${res.reasons.slice(0, 3).map((r) => `<li>${esc(r.title)}</li>`).join('')}</ul>
-        <div style="opacity:.85;font-size:12px;margin-top:4px">This is an automatic warning, not proof. Do not call numbers, install files or enter passwords here unless you are sure.</div></div>
+        <div style="opacity:.85;font-size:12px;margin-top:4px">This is an automatic warning from programmed rules (a guess, not proof) and can be wrong. Do not call numbers, install files or enter passwords here unless you are sure.</div></div>
         <div class="btns"><button class="leave">Leave page</button><button class="dismiss">Dismiss</button></div></div>`;
     host.shadowRoot.querySelector('.leave').onclick = () => { if (history.length > 1) history.back(); else location.href = 'about:blank'; };
     host.shadowRoot.querySelector('.dismiss').onclick = () => { dismissed = true; host.remove(); };
