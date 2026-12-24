@@ -14,7 +14,7 @@ All-in-one safe-browsing extension: scam and phishing guard, ad/tracker/miner bl
 
 ## Privacy
 - Settings you choose are stored locally. Download warnings, per-tab logs and "tracker seen on" lists are session-only and vanish when the browser closes.
-- No analytics, no remote code, no account. Optional online checks are off by default.
+- No analytics, no remote code, no account. Optional online features are off by default. One is a daily refresh of the public URLhaus malware-hostname list from GitHub (Control Center > Privacy): nothing about you is sent, but GitHub sees your IP like any website, and the stored list is deleted when you switch it off.
 
 ## Notes
 - Chrome's Manifest V3 cannot run uBlock-style scriptlets or procedural filters, so this is not a full uBlock Origin replacement.

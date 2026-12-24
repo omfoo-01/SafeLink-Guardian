@@ -30,7 +30,7 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
     firewall: [],
     noscript: { defaultMode: 'default', sites: {} },
     badger: { enabled: true, state: S.newBadgerState() },
-    privacy: { gpc: true, dnt: false, trimReferrer: false, linkCleaner: true, canvasDetect: true, fpShield: true },
+    privacy: { gpc: true, dnt: false, trimReferrer: false, linkCleaner: true, canvasDetect: true, fpShield: true, refreshLists: false },
     guard: { techSupport: true, phishingForm: true, notificationGuard: true, cryptominer: true, bitb: true, fakeUpdate: true }
   };
 
@@ -335,7 +335,7 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
   const SETTABLE = {
     'lists.easylist': 'boolean', 'lists.easyprivacy': 'boolean', 'lists.miners': 'boolean', 'lists.cosmetic': 'boolean',
     'badger.enabled': 'boolean', 'privacy.gpc': 'boolean', 'privacy.dnt': 'boolean', 'privacy.trimReferrer': 'boolean',
-    'privacy.linkCleaner': 'boolean', 'privacy.canvasDetect': 'boolean', 'privacy.fpShield': 'boolean',
+    'privacy.linkCleaner': 'boolean', 'privacy.canvasDetect': 'boolean', 'privacy.fpShield': 'boolean', 'privacy.refreshLists': 'boolean',
     'guard.techSupport': 'boolean', 'guard.phishingForm': 'boolean', 'guard.notificationGuard': 'boolean', 'guard.cryptominer': 'boolean',
     'guard.bitb': 'boolean', 'guard.fakeUpdate': 'boolean'
   };
@@ -415,6 +415,11 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
         if (!kind || typeof message.value !== kind) return { ok: false, error: 'Invalid setting.' };
         setPath(message.path, message.value);
         scheduleSave(); scheduleSync();
+        if (message.path === 'privacy.refreshLists') {
+          if (message.value) { const r = await refreshThreats(true); return Object.assign({ ok: true }, r); }
+          await chrome.storage.local.remove('refreshedThreats').catch(() => {});
+          if (chrome.alarms) chrome.alarms.clear(REFRESH_ALARM);
+        }
         return { ok: true };
       }
       case 'GS_SET_PAUSED': {
@@ -487,7 +492,48 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
     return true;
   });
 
+  // ---------- opt-in threat-list refresh ----------
+  // Off by default. Downloads ONE public list (URLhaus malware hostnames, CC0) once a day. Nothing about the user is sent;
+  // the host only sees an ordinary request from the user's IP. The result is public threat data, not user data.
+  const REFRESH_ALARM = 'sl-refresh-threats';
+  const REFRESH_URL = 'https://raw.githubusercontent.com/curbengh/urlhaus-filter/gh-pages/urlhaus-filter-domains.txt';
+  const REFRESH_MAX_LINES = 200000, REFRESH_MAX_CHARS = 5 * 1024 * 1024;
+  const HOST_RE = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+  function parseThreatDomains(text) {
+    const out = new Set();
+    if (typeof text !== 'string') return [];
+    const lines = text.split('\n', REFRESH_MAX_LINES + 1).slice(0, REFRESH_MAX_LINES);
+    for (const raw of lines) {
+      const l = raw.trim().toLowerCase();
+      if (!l || l[0] === '#' || l.length > 253) continue;
+      if (HOST_RE.test(l)) out.add(l);
+    }
+    return Array.from(out);
+  }
+  async function refreshThreats(force) {
+    await ready();
+    if (!state.privacy.refreshLists) return { refreshed: false };
+    try {
+      const prev = (await chrome.storage.local.get('refreshedThreats')).refreshedThreats;
+      if (!force && prev && Date.now() - prev.updated < 20 * 3600 * 1000) return { refreshed: false };
+      const res = await fetch(REFRESH_URL, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+      if (!res.ok) return { refreshed: false, error: 'Download failed (' + res.status + ').' };
+      const text = await res.text();
+      if (text.length > REFRESH_MAX_CHARS) return { refreshed: false, error: 'List too large; ignored.' };
+      const domains = parseThreatDomains(text);
+      if (domains.length < 100) return { refreshed: false, error: 'List looked wrong; ignored.' };
+      await chrome.storage.local.set({ refreshedThreats: { updated: Date.now(), domains } });
+      return { refreshed: true, count: domains.length };
+    } catch (e) { return { refreshed: false, error: 'Could not download the list.' }; }
+  }
+  function armRefresh() {
+    if (!chrome.alarms) return;
+    chrome.alarms.create(REFRESH_ALARM, { periodInMinutes: 24 * 60 });
+    chrome.alarms.onAlarm.addListener((a) => { if (a && a.name === REFRESH_ALARM) refreshThreats(false); });
+  }
+  armRefresh();
+
   chrome.runtime.onInstalled.addListener(() => { ready(); });
   ready();
-  self.SafeLinkSuiteBg = { syncStatic, syncAll, ready };
+  self.SafeLinkSuiteBg = { syncStatic, syncAll, ready, parseThreatDomains, refreshThreats };
 })();
