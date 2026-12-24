@@ -253,3 +253,159 @@
   renderLib();
   load().then(() => { const h = location.hash.slice(1); go(['site', 'lists', 'firewall', 'noscript', 'badger', 'guard', 'privacy', 'logger', 'hackbar', 'about'].includes(h) ? h : 'site'); });
 })();
+
+/* ---------------- Safety Center: scam check, after-a-scam guide, shared computer, browser scan, passwords ---------------- */
+(function () {
+  'use strict';
+  const T = self.SafeLinkScamText, H = self.SafeLinkHackbar;
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) { if (k === 'class') n.className = v; else if (k === 'on') for (const [e, f] of Object.entries(v)) n.addEventListener(e, f); else if (v !== undefined && v !== null) n.setAttribute(k, v); }
+    for (const k of kids.flat()) if (k !== null && k !== undefined) n.append(k.nodeType ? k : document.createTextNode(String(k)));
+    return n;
+  }
+  const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+  const toast = (t) => { const n = $('toast'); n.textContent = t; n.classList.add('on'); setTimeout(() => n.classList.remove('on'), 2400); };
+  const sub = (navId, prefix) => $(navId).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const key = Object.values(b.dataset)[0];
+    $(navId).querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); document.querySelectorAll('#p-scam .hp').forEach((p) => p.classList.toggle('on', p.id === prefix + key)); clear($('scOut')); });
+  sub('scNav', 's-');
+
+  // ---- results ----
+  function showResult(res) {
+    const out = clear($('scOut'));
+    const box = el('div', { class: 'verdict ' + res.verdict }, el('h3', {}, res.label), el('div', {}, res.action));
+    out.append(box);
+    if (res.reasons && res.reasons.length) { out.append(el('h3', {}, 'Why')); for (const r of res.reasons) out.append(el('div', { class: 'find ' + (r.points >= 35 ? 'bad' : 'warn') }, el('b', {}, r.title), r.detail ? el('div', { class: 'hint' }, r.detail) : null)); }
+    const row = el('div', { class: 'row wrap' });
+    row.append(el('button', { on: { click: async () => { try { await navigator.clipboard.writeText(T.familyMessage(res, 'en')); toast('Copied for sharing'); } catch (_) { toast('Copy failed'); } } } }, 'Copy a note for family'));
+    row.append(el('button', { on: { click: () => { if (!('speechSynthesis' in window)) return toast('Voice not available here'); const u = new SpeechSynthesisUtterance(res.label + '. ' + res.action); speechSynthesis.cancel(); speechSynthesis.speak(u); } } }, 'Read aloud'));
+    if (res.verdict !== 'no_signs') row.append(el('a', { class: 'btnlink', href: 'tel:1930' }, 'Call 1930'));
+    out.append(row);
+  }
+  const qa = {};
+  for (const q of T.QUICK_QUESTIONS) {
+    const cb = el('input', { type: 'checkbox', id: 'q_' + q.id }); cb.addEventListener('change', () => { qa[q.id] = cb.checked; });
+    $('qList').append(el('label', { class: 'qrow', for: 'q_' + q.id }, cb, el('span', {}, q.en, el('div', { class: 'hint' }, q.hi + '  |  ' + q.mr))));
+  }
+  $('qGo').addEventListener('click', () => showResult(T.quickCheck(qa)));
+  $('msgGo').addEventListener('click', () => { const r = T.analyzeMessage($('msgIn').value); if (r.empty) return toast('Paste some text first'); showResult(r); });
+  $('jobGo').addEventListener('click', () => { const r = T.analyzeJobOffer($('jobIn').value); if (r.empty) return toast('Paste some text first'); showResult(r); });
+
+  // ---- after a scam ----
+  function drawSteps() {
+    const lang = $('afLang').value; const box = clear($('afSteps'));
+    T.AFTER_STEPS.forEach((s, i) => { const cb = el('input', { type: 'checkbox' }); box.append(el('label', {}, cb, el('span', {}, (i + 1) + '. ' + s[lang]))); });
+  }
+  $('afLang').addEventListener('change', drawSteps); drawSteps();
+  const EV = [['when', 'Date and time'], ['channel', 'How they contacted you'], ['who', 'Their number / UPI ID / website'], ['amount', 'Amount lost (INR)'], ['bank', 'Your bank or UPI app, last 4 digits'], ['txn', 'Transaction ID / UTR'], ['story', 'What happened, in order'], ['done', 'What you have already done']];
+  for (const [k, l] of EV) $('evForm').append(el('label', {}, l, k === 'story' ? el('textarea', { id: 'ev_' + k, rows: 3 }) : el('input', { id: 'ev_' + k, autocomplete: 'off' })));
+  $('evBuild').addEventListener('click', () => { const f = {}; for (const [k] of EV) f[k] = $('ev_' + k).value; $('evOut').value = T.evidencePack(f); });
+  $('evCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('evOut').value); toast('Copied'); } catch (_) { toast('Copy failed'); } });
+
+  // ---- shared computer ----
+  const LAB_SETTINGS = ['passwordSavingEnabled', 'autofillAddressEnabled', 'autofillCreditCardEnabled'];
+  const svc = () => (chrome.privacy && chrome.privacy.services) || null;
+  const getSetting = (s) => new Promise((res) => { try { s.get({}, (d) => res(d)); } catch (_) { res(null); } });
+  async function labInit() {
+    const st = await chrome.storage.local.get('labOriginals'); $('labOn').checked = !!st.labOriginals;
+    if (!svc()) $('labMsg').textContent = 'This browser does not let extensions change password or autofill saving. The wipe button still works.';
+  }
+  $('labOn').addEventListener('change', async () => {
+    const s = svc(); if (!s) { $('labOn').checked = false; return toast('Not supported in this browser'); }
+    if ($('labOn').checked) {
+      const orig = {};
+      for (const k of LAB_SETTINGS) if (s[k]) { const d = await getSetting(s[k]); orig[k] = { v: d && typeof d.value === 'boolean' ? d.value : true, def: !d || d.levelOfControl === 'controllable_by_this_extension' }; }
+      await chrome.storage.local.set({ labOriginals: orig });
+      for (const k of LAB_SETTINGS) if (s[k]) try { await s[k].set({ value: false }); } catch (_) { /* controlled by policy */ }
+      toast('Safe mode on');
+    } else {
+      const st = await chrome.storage.local.get('labOriginals'); const orig = st.labOriginals || {};
+      for (const k of LAB_SETTINGS) if (s[k] && orig[k] && typeof orig[k].v === 'boolean') try { orig[k].def ? await s[k].clear({}) : await s[k].set({ value: orig[k].v }); } catch (_) { /* ignore */ }
+      await chrome.storage.local.remove('labOriginals'); toast('Safe mode off, settings restored');
+    }
+  });
+  $('labWipe').addEventListener('click', async () => {
+    if (!confirm('Wipe browsing data for the selected range and close the other tabs?')) return;
+    const ok = await chrome.permissions.request({ permissions: ['browsingData'] }).catch(() => false);
+    if (!ok || !chrome.browsingData) return toast('Permission needed to wipe');
+    const range = Number($('labRange').value); const since = range ? Date.now() - range : 0;
+    try {
+      await chrome.browsingData.remove({ since }, { cache: true, cookies: true, history: true, formData: true, downloads: true, localStorage: true, indexedDB: true, passwords: true, serviceWorkers: true });
+    } catch (_) { try { await chrome.browsingData.remove({ since }, { cache: true, cookies: true, history: true, downloads: true, localStorage: true }); } catch (e) { return toast('Wipe failed: ' + e.message); } }
+    const me = await chrome.tabs.getCurrent(); const tabs = await chrome.tabs.query({});
+    const ids = tabs.filter((t) => !me || t.id !== me.id).map((t) => t.id);
+    if (ids.length) await chrome.tabs.remove(ids).catch(() => {});
+    toast('Session wiped');
+  });
+  labInit();
+
+  // ---- browser scan ----
+  function extRisk(e) {
+    const perms = new Set(e.permissions || []); const hosts = e.hostPermissions || []; const flags = []; let pts = 0;
+    if (hosts.some((h) => h === '<all_urls>' || /^\*:\/\/\*\/\*$|^https?:\/\/\*\/\*$/.test(h))) { flags.push('Can read and change every website you open'); pts += 3; }
+    if (perms.has('history') || perms.has('tabs')) { flags.push('Can see your browsing history or open tabs'); pts += 1; }
+    if (perms.has('webRequestBlocking') || perms.has('proxy')) { flags.push('Can intercept or redirect your network traffic'); pts += 3; }
+    if (perms.has('cookies')) { flags.push('Can read cookies (login sessions)'); pts += 2; }
+    if (perms.has('nativeMessaging') || perms.has('debugger')) { flags.push('Can talk to programs on your computer or debug pages'); pts += 3; }
+    if (perms.has('clipboardRead')) { flags.push('Can read your clipboard'); pts += 2; }
+    if (perms.has('downloads')) { flags.push('Can start and manage downloads'); pts += 1; }
+    if (e.installType === 'development') { flags.push('Loaded from a folder, not a store (unreviewed)'); pts += 2; }
+    if (e.installType === 'sideload') { flags.push('Installed by another program (sideloaded)'); pts += 3; }
+    return { flags, level: pts >= 6 ? 'bad' : pts >= 3 ? 'warn' : 'info' };
+  }
+  $('scanGo').addEventListener('click', async () => {
+    const out = clear($('scanOut'));
+    const ok = await chrome.permissions.request({ permissions: ['management'] }).catch(() => false);
+    if (!ok || !chrome.management) { out.append(el('div', { class: 'find warn' }, 'Permission to list extensions was not granted.')); }
+    else {
+      const list = (await chrome.management.getAll()).filter((e) => e.type === 'extension' && e.id !== chrome.runtime.id);
+      const rows = list.map((e) => ({ e, r: extRisk(e) })).sort((a, b) => ({ bad: 0, warn: 1, info: 2 }[a.r.level] - { bad: 0, warn: 1, info: 2 }[b.r.level]));
+      out.append(el('h3', {}, rows.length + ' other extension(s)'));
+      for (const { e, r } of rows) out.append(el('div', { class: 'find ' + r.level }, el('b', {}, e.name + (e.enabled ? '' : ' (disabled)')), el('div', { class: 'hint' }, r.flags.length ? r.flags.join('. ') + '.' : 'No powerful permissions.')));
+      out.append(el('p', { class: 'hint' }, 'Powerful permissions are normal for ad blockers and password managers. Remove any extension you do not recognise or no longer use.'));
+    }
+    out.append(el('h3', {}, 'Browser settings'));
+    const checks = [];
+    const s = svc();
+    if (s && s.safeBrowsingEnabled) { const d = await getSetting(s.safeBrowsingEnabled); checks.push(d && d.value === false ? ['bad', 'Your browser\'s built-in Safe Browsing is turned off.'] : ['info', 'Built-in Safe Browsing is on.']); }
+    if (chrome.privacy && chrome.privacy.network && chrome.privacy.network.webRTCIPHandlingPolicy) { const d = await getSetting(chrome.privacy.network.webRTCIPHandlingPolicy); checks.push(d && d.value === 'default' ? ['warn', 'WebRTC may reveal your real IP address behind a VPN (change it in the popup\'s Privacy tab).'] : ['info', 'WebRTC address leaks are limited.']); }
+    if (chrome.privacy && chrome.privacy.websites && chrome.privacy.websites.thirdPartyCookiesAllowed) { const d = await getSetting(chrome.privacy.websites.thirdPartyCookiesAllowed); checks.push(d && d.value === true ? ['warn', 'Third-party cookies are allowed.'] : ['info', 'Third-party cookies are restricted.']); }
+    if (!checks.length) checks.push(['info', 'This browser does not expose these settings to extensions.']);
+    for (const [lvl, t] of checks) out.append(el('div', { class: 'find ' + lvl }, t));
+  });
+
+  // ---- passwords ----
+  function strength(p) {
+    if (!p) return '';
+    let pool = 0; if (/[a-z]/.test(p)) pool += 26; if (/[A-Z]/.test(p)) pool += 26; if (/\d/.test(p)) pool += 10; if (/[^A-Za-z0-9]/.test(p)) pool += 32;
+    let bits = p.length * Math.log2(Math.max(pool, 2));
+    if (/^(.)\1+$/.test(p) || /(password|qwerty|123456|iloveyou|letmein|admin|welcome)/i.test(p)) bits = Math.min(bits, 20);
+    const label = bits < 40 ? 'Weak' : bits < 60 ? 'Fair' : bits < 80 ? 'Good' : 'Strong';
+    return label + ' (about ' + Math.round(bits) + ' bits, rough estimate). Length matters most.';
+  }
+  $('pwIn').addEventListener('input', () => { $('pwMeter').textContent = strength($('pwIn').value); });
+  $('pwBreach').addEventListener('click', async () => {
+    const out = clear($('pwOut')); const pw = $('pwIn').value; if (!pw) return toast('Type a password first');
+    const ok = await chrome.permissions.request({ origins: ['https://api.pwnedpasswords.com/*'] }).catch(() => false);
+    if (!ok) return out.append(el('div', { class: 'find warn' }, 'Permission not granted, nothing was sent.'));
+    try {
+      const sha = (await H.hash('sha1', pw)).toUpperCase(); const prefix = sha.slice(0, 5), suffix = sha.slice(5);
+      const res = await fetch('https://api.pwnedpasswords.com/range/' + prefix, { headers: { 'Add-Padding': 'true' }, credentials: 'omit', cache: 'no-store' });
+      if (!res.ok) throw new Error('service returned ' + res.status);
+      const line = (await res.text()).split(/\r?\n/).find((l) => l.startsWith(suffix + ':'));
+      const n = line ? Number(line.split(':')[1]) : 0;
+      out.append(n > 0 ? el('div', { class: 'find bad' }, 'This password appeared in known breaches ' + n.toLocaleString() + ' times. Do not use it anywhere.') : el('div', { class: 'find info' }, 'Not found in known breaches. That does not make it strong.'));
+    } catch (e) { out.append(el('div', { class: 'find warn' }, 'Could not check: ' + e.message)); }
+  });
+  function genPw(len) {
+    const sets = ['abcdefghijkmnopqrstuvwxyz', 'ABCDEFGHJKLMNPQRSTUVWXYZ', '23456789', '!@#$%^&*-_=+?'];
+    const all = sets.join(''); const rnd = (n) => { const a = new Uint32Array(1); const lim = 4294967296 - (4294967296 % n); let x; do { crypto.getRandomValues(a); x = a[0]; } while (x >= lim); return x % n; };
+    const out = sets.map((s) => s[rnd(s.length)]); while (out.length < len) out.push(all[rnd(all.length)]);
+    for (let i = out.length - 1; i > 0; i--) { const j = rnd(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+    return out.join('');
+  }
+  $('gnGo').addEventListener('click', () => { const n = Math.min(64, Math.max(12, Number($('gnLen').value) || 20)); $('gnOut').value = genPw(n); });
+  $('gnCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('gnOut').value); toast('Copied'); } catch (_) { toast('Copy failed'); } });
+  $('gnGo').click();
+})();
