@@ -4,7 +4,7 @@
  */
 'use strict';
 
-if (typeof importScripts === 'function') importScripts('../core/analyzer.js');
+if (typeof importScripts === 'function') importScripts('../core/analyzer.js', '../core/bloom.js');
 if (typeof importScripts === 'function') importScripts('suite.js');
 
 const DEFAULT_SETTINGS = {
@@ -179,6 +179,10 @@ async function ensureInitialized() {
           chrome.storage.local.get(['settings', 'stats', 'customThreatList', 'userAllowlist', 'siteShieldExceptions', 'customAdDomains', 'hiddenElementsByHost'])
         ]);
         cachedThreatList = threatJson;
+        try { // Phishing.Database snapshot (Bloom filter); a missing/corrupt file only disables this extra layer
+          const buf = await (await fetch(chrome.runtime.getURL('data/phishing-filter.bin'))).arrayBuffer();
+          SafeLinkAnalyzer.setPhishFilter(SafeLinkBloom.fromBytes(new Uint8Array(buf)));
+        } catch (err) { console.warn('[SafeLink] Phishing filter unavailable:', err && err.message); }
         cachedTrustedData = trustedJson;
         if (stored.settings) cachedSettings = { ...DEFAULT_SETTINGS, ...stored.settings };
         if (stored.stats) cachedStats = { ...DEFAULT_STATS, ...stored.stats };

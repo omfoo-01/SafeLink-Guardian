@@ -464,6 +464,9 @@
    * Analyzes a URL using Layer 1 (URL heuristics/typosquatting/shortener/file extension)
    * and Layer 3 (bundled offline URLhaus-compatible threat list).
    */
+  let defaultPhishFilter = null;
+  function setPhishFilter(f) { defaultPhishFilter = f && typeof f.has === 'function' ? f : null; }
+
   function analyzeUrl(rawUrl, options) {
     const opts = options || {};
     const threatList = opts.threatList || {};
@@ -529,6 +532,18 @@
         title: `Matched offline threat list (${src})`,
         detail: `"${host}" matches known malicious domain "${dom}".${note}`,
         points: 65
+      });
+    }
+
+    // Layer 3b - bundled Phishing.Database snapshot (Bloom filter, exact hostname)
+    const phishFilter = opts.phishFilter || defaultPhishFilter;
+    if (!matchedDomainEntry && !isTrusted && phishFilter && host && phishFilter.has(host)) {
+      addReason(reasons, {
+        code: 'PHISHING_DB_HOST',
+        layer: 'Layer 3 — Offline Threat List',
+        title: 'Listed in the Phishing.Database snapshot',
+        detail: `"${host}" appears in the bundled list of reported phishing hosts. Lists age quickly, so treat this as a strong warning rather than proof.`,
+        points: 60
       });
     }
 
@@ -1006,6 +1021,7 @@
   }
 
   return {
+    setPhishFilter,
     DANGEROUS_EXTENSIONS,
     BENIGN_DISGUISE_EXTENSIONS,
     SEVERITY_LEVELS,

@@ -32,7 +32,7 @@ const sw = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'))
 build('chromium', () => {});
 build('firefox', (m) => {
   // Firefox MV3 uses event/background scripts (no service worker). Order matters: dependencies first, then the files that use them.
-  m.background = { scripts: ['src/core/analyzer.js', 'src/core/filter-parser.js', 'src/core/suite-rules.js', 'src/background/suite.js', sw], type: 'classic' };
+  m.background = { scripts: ['src/core/analyzer.js', 'src/core/bloom.js', 'src/core/filter-parser.js', 'src/core/suite-rules.js', 'src/background/suite.js', sw], type: 'classic' };
   const id = 'safelink-guardian@omfoo-01.github.io';
   m.browser_specific_settings = {
     gecko: { id, strict_min_version: '128.0', data_collection_permissions: { required: ['none'] } },
