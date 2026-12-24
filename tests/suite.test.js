@@ -146,3 +146,12 @@ test('generated rulesets are valid DNR: unique ids, within static limits, refere
   }
   assert.ok(total < 30000, 'within the guaranteed static rule budget, got ' + total);
 });
+
+test('fingerprint shield: off-switch script exists and the shield honours it', () => {
+  const root = path.join(__dirname, '..');
+  assert.ok(fs.existsSync(path.join(root, 'src', 'content', 'fp-off.js')));
+  const main = fs.readFileSync(path.join(root, 'src', 'content', 'guard-main.js'), 'utf8');
+  assert.ok((main.match(/__sgFpOff/g) || []).length >= 3, 'canvas, getImageData and audio must all check the flag');
+  const suite = fs.readFileSync(path.join(root, 'src', 'background', 'suite.js'), 'utf8');
+  assert.match(suite, /registerContentScripts/);
+});

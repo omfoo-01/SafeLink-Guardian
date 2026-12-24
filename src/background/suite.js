@@ -30,7 +30,7 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
     firewall: [],
     noscript: { defaultMode: 'default', sites: {} },
     badger: { enabled: true, state: S.newBadgerState() },
-    privacy: { gpc: true, dnt: false, trimReferrer: false, linkCleaner: true, canvasDetect: true },
+    privacy: { gpc: true, dnt: false, trimReferrer: false, linkCleaner: true, canvasDetect: true, fpShield: true },
     guard: { techSupport: true, phishingForm: true, notificationGuard: true, cryptominer: true, bitb: true, fakeUpdate: true }
   };
 
@@ -145,6 +145,24 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
     if (enable.length || disable.length) await dnr.updateEnabledRulesets({ enableRulesetIds: enable, disableRulesetIds: disable });
   }
 
+
+  // The fingerprint shield must be switched off *synchronously* on sites where the user paused protection (or everywhere if they turned it off),
+  // because a page's own inline script can read the canvas before any message round-trip finishes. A tiny registered MAIN-world script sets a flag first.
+  async function syncFpOffScript() {
+    const sc = chrome.scripting;
+    if (!sc || !sc.registerContentScripts) return;
+    const ID = 'sg-fp-off';
+    let matches = [];
+    if (!state.privacy.fpShield) matches = ['http://*/*', 'https://*/*'];
+    else matches = state.pausedSites.slice(0, 200).flatMap((h) => ['*://' + h + '/*', '*://*.' + h + '/*']);
+    try {
+      const have = (await sc.getRegisteredContentScripts({ ids: [ID] })) || [];
+      if (!matches.length) { if (have.length) await sc.unregisterContentScripts({ ids: [ID] }); return; }
+      const def = { id: ID, js: ['src/content/fp-off.js'], matches, runAt: 'document_start', allFrames: true, world: 'MAIN', persistAcrossSessions: true };
+      if (have.length) await sc.updateContentScripts([def]); else await sc.registerContentScripts([def]);
+    } catch (e) { console.warn('[SafeLink suite] fp-off script:', e && e.message); }
+  }
+
   function syncAll() {
     return enqueue(async () => {
       if (!state) await load();
@@ -163,6 +181,7 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
       await replaceRange(RANGES.noscript, S.buildNoscriptRules(state.noscript));
       await replaceRange(RANGES.badger, state.badger.enabled ? S.buildBadgerRules(state.badger.state) : []);
       await replaceRange(RANGES.privacy, S.buildPrivacyHeaderRules(state.privacy));
+      await syncFpOffScript();
       scheduleSave();
     });
   }
@@ -310,7 +329,7 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
   const SETTABLE = {
     'lists.easylist': 'boolean', 'lists.easyprivacy': 'boolean', 'lists.miners': 'boolean', 'lists.cosmetic': 'boolean',
     'badger.enabled': 'boolean', 'privacy.gpc': 'boolean', 'privacy.dnt': 'boolean', 'privacy.trimReferrer': 'boolean',
-    'privacy.linkCleaner': 'boolean', 'privacy.canvasDetect': 'boolean',
+    'privacy.linkCleaner': 'boolean', 'privacy.canvasDetect': 'boolean', 'privacy.fpShield': 'boolean',
     'guard.techSupport': 'boolean', 'guard.phishingForm': 'boolean', 'guard.notificationGuard': 'boolean', 'guard.cryptominer': 'boolean',
     'guard.bitb': 'boolean', 'guard.fakeUpdate': 'boolean'
   };

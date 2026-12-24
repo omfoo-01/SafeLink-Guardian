@@ -57,6 +57,7 @@
       toggleRow('privacy.dnt', 'Send Do Not Track', 'Legacy signal, mostly ignored by sites', s.privacy.dnt),
       toggleRow('privacy.trimReferrer', 'Hide the referring page from other sites', 'Removes the Referer header on cross-site requests. A few sites may break.', s.privacy.trimReferrer),
       toggleRow('privacy.linkCleaner', 'Unwrap tracking redirects in links', 'Links like google.com/url?q=… go straight to the destination', s.privacy.linkCleaner),
+      toggleRow('privacy.fpShield', 'Fingerprint shield', 'Adds invisible noise to canvas and offline-audio read-backs so trackers cannot recognise you. Turn off for a site that misbehaves (photo editors, some captchas).', s.privacy.fpShield),
       toggleRow('privacy.canvasDetect', 'Count canvas-fingerprinting attempts', 'Feeds the tracker learner and the site panel', s.privacy.canvasDetect));
   }
 
