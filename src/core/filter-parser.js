@@ -41,13 +41,19 @@
     let unhide = false;
     if (idx >= 0) unhide = true;
     else idx = line.indexOf('##');
+    let procedural = false;
+    if (idx < 0 && !unhide) { const q = line.indexOf('#?#'); if (q >= 0) { idx = q; procedural = true; } }
     if (idx < 0) {
       if (/#[?$%]#|#@[?$%]#/.test(line)) return 'unsupported';
       return null;
     }
     const domainPart = line.slice(0, idx);
-    const selector = line.slice(idx + (unhide ? 3 : 2)).trim();
-    if (!selector || PROCEDURAL.test(selector) || selector.length > 400) return 'unsupported';
+    let selector = line.slice(idx + (unhide || procedural ? 3 : 2)).trim();
+    // Supported procedural form: "site.com##css:has-text(plain words)" (hides elements whose text contains the words). Needs a site name.
+    const ht = /^([^{};\\]{1,200}?):has-text\(([^()\/\\]{1,60})\)$/.exec(selector);
+    if (ht && domainPart && !unhide && !PROCEDURAL.test(ht[1])) selector = ht[1].trim() + '\u0001' + ht[2];
+    else if (procedural) return 'unsupported';
+    if (!selector || (selector.indexOf('\u0001') < 0 && PROCEDURAL.test(selector)) || selector.length > 400) return 'unsupported';
     if (/^\^|^\+js/.test(selector)) return 'unsupported';
     const include = [], exclude = [];
     if (domainPart) {
@@ -63,7 +69,7 @@
 
   function parseOptions(optString) {
     const o = { types: [], excludedTypes: [], thirdParty: null, domains: [], excludedDomains: [], denyallow: [],
-      important: false, matchCase: false, document: false, unsupported: false };
+      important: false, matchCase: false, document: false, removeparam: '', unsupported: false };
     for (const raw of optString.split(',')) {
       const opt = raw.trim().toLowerCase();
       if (!opt) continue;
@@ -77,6 +83,7 @@
       else if (name === 'important') o.important = true;
       else if (name === 'match-case') o.matchCase = true;
       else if (name === 'document' || name === 'doc') o.document = !neg;
+      else if (name === 'removeparam' || name === 'queryprune') { if (!neg && /^[a-z0-9_.-]{1,60}$/.test(value)) o.removeparam = value; else o.unsupported = true; }
       else if (name === 'domain') {
         for (const d of value.split('|')) {
           const nd = normDomain(d.replace(/^~/, ''));
@@ -105,12 +112,26 @@
       // options never contain '/' (except domain= values never do either) — guards against '$' inside URLs
       if (/^[~a-z0-9_,=|.*:-]+$/i.test(maybe) && !maybe.includes('/')) { optString = maybe; body = body.slice(0, dollar); }
     }
+    const opts0 = parseOptions(optString);
+    if (opts0.unsupported) return 'unsupported';
+    // $removeparam=name with no address pattern: strip that query parameter everywhere (page loads only)
+    if (opts0.removeparam && !exception && (body === '*' || body === '')) return { exception, pattern: '', removeparam: opts0.removeparam, opts: opts0 };
     if (!body) return 'invalid';
-    if (body.length > 2 && body.startsWith('/') && body.endsWith('/')) return 'unsupported'; // regex
+    if (opts0.removeparam) {
+      if (exception || body.startsWith('/') || /[^\x20-\x7e]/.test(body)) return 'unsupported';
+      return { exception, pattern: body, removeparam: opts0.removeparam, opts: opts0 };
+    }
+    if (body.length > 2 && body.startsWith('/') && body.endsWith('/')) {
+      // regex filter: keep only what Chrome's RE2 engine accepts (no look-around, no back-references)
+      const re = body.slice(1, -1);
+      if (re.length > 250 || /\(\?|\\[1-9]|\\[kK]</.test(re) || /[^\x20-\x7e]/.test(re)) return 'unsupported';
+      // Chrome's regex engine has a memory cap: skip big counted repeats and wide alternations (checked against Chrome's isRegexSupported)
+      if (/\{\d{2,}/.test(re) || /\{\d+,\d{2,}\}/.test(re) || (re.includes('|') && /\.[*+]/.test(re))) return 'unsupported';
+      try { new RegExp(re); } catch (_) { return 'unsupported'; }
+      return { exception, pattern: '', regex: re, opts: opts0 };
+    }
     if (/[^\x20-\x7e]/.test(body)) return 'unsupported'; // IDN / non-ASCII: DNR needs punycode
-    const opts = parseOptions(optString);
-    if (opts.unsupported) return 'unsupported';
-    return { exception, pattern: body, opts };
+    return { exception, pattern: body, opts: opts0 };
   }
 
   function parseHostsLine(line) {
@@ -156,7 +177,7 @@
       let domain = null;
       const m = /^\|\|([a-z0-9.-]+)\^?$/i.exec(net.pattern);
       if (m && HOST_ONLY.test(m[1])) domain = normDomain(m[1]);
-      network.push({ exception: net.exception, domain, pattern: domain ? null : net.pattern, opts: net.opts });
+      network.push({ exception: net.exception, domain: net.removeparam ? null : domain, pattern: net.regex || (domain && !net.removeparam) ? null : net.pattern, regex: net.regex || '', removeparam: net.removeparam || '', opts: net.opts });
       stats.network++;
       if (net.exception) stats.networkAllow++; else stats.networkBlock++;
     }
@@ -202,7 +223,17 @@
       return { action, priority, cond };
     }
 
+    const removeGlobal = new Set();
+    const regexRules = [];
     for (const f of networkFilters) {
+      if (f.removeparam) {
+        // strip a tracking parameter from page loads; address-specific ones become their own rule
+        if (!f.pattern && !f.opts.domains.length) { removeGlobal.add(f.removeparam); continue; }
+        if (f.pattern && validUrlFilter(f.pattern)) singles.push({ remove: f.removeparam, pattern: f.pattern, opts: f.opts });
+        else dropped++;
+        continue;
+      }
+      if (f.regex) { if (regexRules.length < 400) regexRules.push(f); else dropped++; continue; }
       const b = base(f);
       if (f.domain) {
         const key = JSON.stringify([b.action.type, b.priority, b.cond]);
@@ -225,7 +256,24 @@
       }
     }
     const seen = new Set();
+    if (removeGlobal.size) {
+      const names = Array.from(removeGlobal);
+      for (let i = 0; i < names.length; i += 100) {
+        rules.push({ id: id++, priority: 1, action: { type: 'redirect', redirect: { transform: { queryTransform: { removeParams: names.slice(i, i + 100) } } } },
+          condition: { resourceTypes: ['main_frame', 'sub_frame'] } });
+      }
+    }
+    for (const f of regexRules) {
+      const b = base(f);
+      rules.push({ id: id++, priority: b.priority, action: b.action, condition: Object.assign({ regexFilter: f.regex }, b.cond) });
+    }
     for (const s of singles) {
+      if (s.remove) {
+        const key = 'rm|' + s.pattern + '|' + s.remove; if (seen.has(key)) continue; seen.add(key);
+        rules.push({ id: id++, priority: 1, action: { type: 'redirect', redirect: { transform: { queryTransform: { removeParams: [s.remove] } } } },
+          condition: Object.assign({ urlFilter: s.pattern, resourceTypes: ['main_frame', 'sub_frame'] }, s.opts.domains.length ? { initiatorDomains: s.opts.domains } : {}) });
+        continue;
+      }
       const key = JSON.stringify([s.pattern, s.b]);
       if (seen.has(key)) continue;
       seen.add(key);

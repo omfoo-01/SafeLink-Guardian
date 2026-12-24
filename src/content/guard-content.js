@@ -48,7 +48,20 @@
     for (const n of rootNodes) { const t = collectTokens(n); ids.push(...t.ids); classes.push(...t.classes); }
     if (!firstCosmetic && !ids.length && !classes.length) return;
     const first = firstCosmetic; firstCosmetic = false;
-    send({ type: 'GS_COSMETIC', first, ids: ids.slice(0, 3000), classes: classes.slice(0, 3000) });
+    Promise.resolve(send({ type: 'GS_COSMETIC', first, ids: ids.slice(0, 3000), classes: classes.slice(0, 3000) })).then((r) => { if (r && r.proc && r.proc.length) addProcedural(r.proc); }).catch(() => {});
+  }
+  // text-matching hide rules ("hide boxes that contain the word Sponsored"): small, throttled, capped
+  const procRules = []; let procTimer = 0;
+  function addProcedural(list) { for (const [css, text] of list) procRules.push([css, String(text).toLowerCase()]); runProcedural(); }
+  function runProcedural() {
+    if (procTimer || !procRules.length) return;
+    procTimer = setTimeout(() => {
+      procTimer = 0;
+      for (const [css, text] of procRules) {
+        let nodes; try { nodes = document.querySelectorAll(css); } catch (_) { continue; }
+        for (let i = 0; i < nodes.length && i < 300; i++) { const n = nodes[i]; if (n.__sgHid) continue; if ((n.textContent || '').toLowerCase().indexOf(text) >= 0) { n.__sgHid = 1; n.style.setProperty('display', 'none', 'important'); } }
+      }
+    }, 300);
   }
   function startCosmetic() {
     if (!cfg || !cfg.cosmeticEnabled) return;
@@ -57,6 +70,7 @@
     try {
       new MutationObserver((muts) => {
         for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) pending.push(n);
+        runProcedural();
         if (!cosmeticTimer) cosmeticTimer = setTimeout(() => { cosmeticTimer = 0; const batch = pending.splice(0, 200); if (batch.length) flushCosmetic(batch); }, 400);
       }).observe(document, { childList: true, subtree: true });
     } catch (_) { /* ignore */ }

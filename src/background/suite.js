@@ -268,6 +268,9 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
     return cosmetic;
   }
 
+  // Anti-anti-adblock: many sites add an invisible "bait" element with an ad-looking class and show a "please disable your ad blocker" wall if it ends up hidden.
+  // Never hiding these exact bait names keeps those walls from appearing, while real ad containers are still hidden.
+  const BAIT_RE = /^(?:[a-z]*)[.#](?:adsbox|ad-placement|ad-banner|adbanner|ad_banner|banner_ad|textads?|text-ads?|text_ads?|text-ad-links|pub_300x250m?|pub_728x90|ad-box|adbox|ads-box|adsense-ad|google-ad-unit)$/i;
   async function handleCosmetic(sender, msg) {
     if (!state.lists.cosmetic || !sender.tab) return { ok: true, count: 0 };
     let host = '';
@@ -285,14 +288,17 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
     const hidden = new Set((c.index.unhideGeneric || []).concat(...Object.keys(c.index.unhideSpecific || {}).filter((d) => host === d || host.endsWith('.' + d)).map((d) => c.index.unhideSpecific[d])));
     for (const id of (msg.ids || []).slice(0, 3000)) (c.byId.get(id) || []).forEach((s) => want.add(s));
     for (const cl of (msg.classes || []).slice(0, 3000)) (c.byClass.get(cl) || []).forEach((s) => want.add(s));
-    const fresh = Array.from(want).filter((s) => !done.has(s) && !hidden.has(s) && !/[{};\\]/.test(s));
-    if (!fresh.length) return { ok: true, count: 0 };
+    const all = Array.from(want).filter((s) => !done.has(s) && !hidden.has(s) && !/[{};\\]/.test(s) && !BAIT_RE.test(s));
+    // "css\u0001text" entries are text-matching rules: the page script applies them (CSS alone cannot match text)
+    const proc = all.filter((s) => s.indexOf('\u0001') >= 0).slice(0, 50).map((s) => s.split('\u0001'));
+    const fresh = all.filter((s) => s.indexOf('\u0001') < 0);
+    if (!fresh.length) return { ok: true, count: 0, proc };
     fresh.forEach((s) => done.add(s));
     try {
       await chrome.scripting.insertCSS({ target: { tabId: sender.tab.id, frameIds: [sender.frameId || 0] }, origin: 'USER', css: FP.selectorsToCss(fresh) });
     } catch (e) { return { ok: false, error: e.message }; }
     const t = tabs[sender.tab.id]; if (t) { t.hidden += fresh.length; persistTabsSoon(); }
-    return { ok: true, count: fresh.length };
+    return { ok: true, count: fresh.length, proc };
   }
 
   // ---------------- messages ----------------
