@@ -198,6 +198,7 @@ Adds the useful parts of uBlock Origin, NoScript, Privacy Badger, Malwarebytes B
 | Script control | NoScript-style Trusted / Untrusted / Custom per site, or strict default-deny, enforced through a Content-Security-Policy header. |
 | Learned trackers | Privacy Badger-style: a third party that carries an identifying cookie on 3+ sites is blocked; domains many sites depend on only lose their cookies. Manual overrides. |
 | Scam guard | Page warnings for tech-support scams, look-alike login forms, fake update lures, fake pop-up windows (browser-in-the-browser), cryptominer scripts; blocks notification prompts the page raises without a click. |
+| Fingerprint shield | Adds invisible, per-page-load noise to canvas and offline-audio read-backs so trackers cannot recognise you across sites (can be turned off, and is off on sites you pause). Partial: it does not hide WebGL, fonts or screen details. |
 | Privacy | Global Privacy Control, optional Do Not Track and Referer trimming, tracking-redirect unwrapping on links, canvas-fingerprint counting. |
 | Toolkit | Request builder with canary reflection check, encoders/decoders, MD5/SHA/HMAC, JWT decoder, security-header audit, harmless test strings. For sites you own or may test. |
 

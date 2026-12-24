@@ -184,7 +184,7 @@
     const res = await send({ type: 'GS_PAGE_CONFIG' });
     if (!res || !res.ok) return;
     cfg = res;
-    window.postMessage({ __sgCfg: 1, cfg: { gpc: !!(res.privacy && res.privacy.gpc), canvasDetect: !!(res.privacy && res.privacy.canvasDetect), notificationGuard: !!(res.guard && res.guard.notificationGuard) } }, location.origin === 'null' ? '*' : location.origin);
+    window.postMessage({ __sgCfg: 1, cfg: { gpc: !!(res.privacy && res.privacy.gpc), canvasDetect: !!(res.privacy && res.privacy.canvasDetect), fpShield: !!(res.privacy && res.privacy.fpShield) && !res.paused, notificationGuard: !!(res.guard && res.guard.notificationGuard) } }, location.origin === 'null' ? '*' : location.origin);
     startCosmetic();
     startLinkCleaner();
     if (isTop && !res.paused) {
