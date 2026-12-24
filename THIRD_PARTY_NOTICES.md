@@ -8,3 +8,6 @@
 
 ## Cryptominer rules
 `rules/miners.json` is a short hand-written list of well-known mining hosts and URL patterns.
+
+## Phishing.Database
+`data/phishing-filter.bin` is a Bloom-filter snapshot of hostnames from the `phishing-domains-ACTIVE` lists of Phishing.Database (https://github.com/mitchellkrogza/Phishing.Database), **MIT License**, Copyright (c) 2018-2026 Mitchell Krog, Nissar Chababy and Phishing.Database Contributors. Snapshot details are in `data/phishing-filter.meta.json`. Rebuild with `node scripts/build-phishing-filter.js <clone>`.

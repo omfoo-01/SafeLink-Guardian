@@ -201,6 +201,9 @@ Adds the useful parts of uBlock Origin, NoScript, Privacy Badger, Malwarebytes B
 | Privacy | Global Privacy Control, optional Do Not Track and Referer trimming, tracking-redirect unwrapping on links, canvas-fingerprint counting. |
 | Toolkit | Request builder with canary reflection check, encoders/decoders, MD5/SHA/HMAC, JWT decoder, security-header audit, harmless test strings. For sites you own or may test. |
 
+### Phishing snapshot
+A Bloom-filter snapshot of ~387k reported phishing hostnames from the open Phishing.Database project (MIT) is bundled (1.4 MB) and checked offline on every navigation. About 1 in a million unlisted names may match by chance, and phishing hosts change daily, so the snapshot ages: rebuild it with `node scripts/build-phishing-filter.js <clone>` before each release. It only raises a warning; trusted sites are never flagged by it.
+
 ### Honest limits
 - Chrome's Manifest V3 engine cannot run uBlock's scriptlets, procedural cosmetic filters or regex filters. Those lines are skipped, so this is **not** a full uBlock Origin replacement.
 - Script control is a CSP approximation of NoScript, and tracker learning uses only cookies this browser has seen. Neither matches the originals' depth.
