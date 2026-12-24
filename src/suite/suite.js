@@ -275,6 +275,7 @@
   function showResult(res) {
     const out = clear($('scOut'));
     const box = el('div', { class: 'verdict ' + res.verdict }, el('h3', {}, res.label), el('div', {}, res.action));
+    box.append(el('div', { class: 'hint' }, res.disclaimer || T.DISCLAIMER));
     out.append(box);
     if (res.reasons && res.reasons.length) { out.append(el('h3', {}, 'Why')); for (const r of res.reasons) out.append(el('div', { class: 'find ' + (r.points >= 35 ? 'bad' : 'warn') }, el('b', {}, r.title), r.detail ? el('div', { class: 'hint' }, r.detail) : null)); }
     const row = el('div', { class: 'row wrap' });

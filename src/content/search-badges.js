@@ -29,7 +29,7 @@
     const b = document.createElement('span');
     b.className = 'sg-badge';
     b.textContent = level === 'ok' ? '\u2713 Trusted' : level === 'warn' ? '\u26A0 Caution' : '\u2716 Risky';
-    b.title = (reasons && reasons.length ? reasons.join('. ') + '. ' : '') + 'Checked on your device by SafeLink Guardian. Not a guarantee.';
+    b.title = (reasons && reasons.length ? reasons.join('. ') + '. ' : '') + 'Checked on your device with programmed rules, so this is a guess and can be wrong.';
     b.setAttribute('role', 'note');
     const col = level === 'ok' ? ['#166534', '#dcfce7'] : level === 'warn' ? ['#92400e', '#fef3c7'] : ['#991b1b', '#fee2e2'];
     b.style.cssText = 'display:inline-block;margin:0 8px;padding:1px 7px;border-radius:99px;font:600 11px/1.5 system-ui,sans-serif;color:' + col[0] + ';background:' + col[1] + ';border:1px solid ' + col[0] + ';vertical-align:middle;cursor:help';
