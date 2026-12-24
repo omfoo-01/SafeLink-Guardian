@@ -363,6 +363,22 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
       } catch (_) { /* best effort */ }
       return { ok: true, guard: state.guard, privacy: state.privacy, paused, cosmeticEnabled: state.lists.cosmetic && !paused, trusted, urlRisk };
     }
+    if (type === 'GS_RATE_URLS') {
+      // Search-result badges. Only accepts a bounded list of http(s) URLs from a content script; nothing is stored or sent anywhere.
+      if (!sender.tab || !Array.isArray(message.urls)) return { ok: false };
+      try { if (typeof ensureInitialized === 'function') await ensureInitialized(); } catch (_) { /* ignore */ }
+      if (typeof cachedTrustedData === 'undefined' || !cachedTrustedData) return { ok: false };
+      const threatList = getEffectiveThreatList();
+      const ratings = message.urls.slice(0, 60).map((u) => {
+        try {
+          if (typeof u !== 'string' || u.length > 2000 || !/^https?:\/\//i.test(u)) return { level: '' };
+          const a = SafeLinkAnalyzer.analyzeUrl(u, { threatList, trustedData: cachedTrustedData, domainIndex: typeof cachedDomainIndex !== 'undefined' ? cachedDomainIndex : undefined });
+          const level = a.score >= 45 ? 'bad' : a.score >= 20 ? 'warn' : a.isTrusted ? 'ok' : '';
+          return { level, reasons: level === 'ok' ? [] : (a.reasons || []).slice(0, 2).map((r) => String(r.title).slice(0, 100)) };
+        } catch (_) { return { level: '' }; }
+      });
+      return { ok: true, ratings };
+    }
     if (type === 'GS_PAGE_SIGNAL') {
       if (!sender.tab) return { ok: false };
       const t = tabs[sender.tab.id];
