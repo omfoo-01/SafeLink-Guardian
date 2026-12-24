@@ -101,13 +101,15 @@
     "extension_pages": "script-src 'self'; object-src 'self';"
   },
   "optional_host_permissions": [
-    "https://api64.ipify.org/*",
+    "http://127.0.0.1/*",
     "http://localhost/*",
-    "http://127.0.0.1/*"
+    "https://api.pwnedpasswords.com/*",
+    "https://api64.ipify.org/*"
   ],
   "optional_permissions": [
+    "browsingData",
     "cookies",
-    "browsingData"
+    "management"
   ],
   "declarative_net_request": {
     "rule_resources": [

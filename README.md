@@ -2,6 +2,11 @@
 
 All-in-one safe-browsing extension: scam and phishing guard, ad/tracker/miner blocking, per-site script control, learning tracker blocker, fingerprint shield, download guard, privacy controls and a security toolkit. Free, no accounts, nothing uploaded.
 
+## What is inside
+- **Web protection:** phishing and malware blocking (offline lists), ad/tracker/miner blocking, per-site script control, learning tracker blocker, fingerprint shield, scam-page warnings, download guard, anti-ClickFix.
+- **Safety Center** (open Control Center from the popup's Site tab): scam check (panic quick-check, message checker, job/internship offer checker, India-aware, English plus Hindi/Hinglish cues), first-hour "after a scam" guide in English/Hindi/Marathi with an evidence-pack draft, shared-computer safe mode with one-click wipe, browser/extension scan, password strength, breach check and generator.
+- **Toolkit:** request builder, encoders, hashes, JWT decoder, header audit for sites you own.
+
 ## Install (unpacked)
 1. Download or clone this repository.
 2. Chrome / Edge / Brave / Opera / Vivaldi: open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, select this folder (the one containing `manifest.json`).

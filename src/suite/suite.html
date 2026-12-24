@@ -12,6 +12,11 @@
     <div class="brand"><img src="../../icons/icon-48.png" width="32" height="32" alt="" /><div><strong>SafeLink</strong><span>Control Center</span></div></div>
     <nav id="nav">
       <button data-p="site" class="on">This site</button>
+      <button data-p="scam">Scam check</button>
+      <button data-p="after">After a scam</button>
+      <button data-p="lab">Shared computer</button>
+      <button data-p="scan">Browser scan</button>
+      <button data-p="pw">Passwords</button>
       <button data-p="lists">Filter lists</button>
       <button data-p="firewall">Firewall</button>
       <button data-p="noscript">Script control</button>
@@ -31,6 +36,62 @@
       <p class="lead" id="siteLead">Pick a tab to inspect.</p>
       <div class="row"><label>Tab <select id="siteTab"></select></label><button id="siteRefresh">Refresh</button></div>
       <div id="siteBody"></div>
+    </section>
+
+
+    <section id="p-scam" class="panel">
+      <h2>Scam check</h2>
+      <p class="lead">Paste a message, or answer five questions during a live call. Everything is checked on this device. The result explains why, and never says "guaranteed safe".</p>
+      <div class="subnav" id="scNav"><button data-s="q" class="on">Panic quick-check</button><button data-s="m">Check a message</button><button data-s="j">Job / internship offer</button></div>
+      <div class="hp on" id="s-q"><div id="qList"></div><div class="row"><button id="qGo" class="primary">Check now</button></div></div>
+      <div class="hp" id="s-m"><label>Message, SMS, email or chat text<textarea id="msgIn" rows="6" spellcheck="false" placeholder="Paste the text here"></textarea></label><div class="row"><button id="msgGo" class="primary">Check message</button></div></div>
+      <div class="hp" id="s-j"><label>Offer text or recruiter message<textarea id="jobIn" rows="6" spellcheck="false" placeholder="Paste the offer or message here"></textarea></label><div class="row"><button id="jobGo" class="primary">Check offer</button></div></div>
+      <div id="scOut"></div>
+    </section>
+
+    <section id="p-after" class="panel">
+      <h2>After a scam: first-hour guide</h2>
+      <p class="lead">If money or a code has already gone, act fast. Tick steps as you do them (ticks are not saved).</p>
+      <div class="row"><label>Language <select id="afLang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label></div>
+      <p class="hint">Hindi and Marathi text is machine-prepared and should be reviewed by a native speaker.</p>
+      <div class="row wrap"><a class="btnlink" href="tel:1930">Call 1930</a><a class="btnlink" href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a><a class="btnlink" href="https://sancharsaathi.gov.in" target="_blank" rel="noopener noreferrer">sancharsaathi.gov.in</a></div>
+      <div id="afSteps" class="toggles"></div>
+      <h3>Evidence pack</h3>
+      <p class="hint">Fill what you know. The draft is built here and is not stored or sent anywhere.</p>
+      <div class="box" id="evForm"></div>
+      <div class="row"><button id="evBuild" class="primary">Build draft</button><button id="evCopy">Copy</button></div>
+      <textarea id="evOut" rows="12" readonly spellcheck="false"></textarea>
+    </section>
+
+    <section id="p-lab" class="panel">
+      <h2>Shared computer safe mode</h2>
+      <p class="lead">For labs, cyber cafes and borrowed laptops. Turns off password and card saving in this browser, and lets you wipe your traces when you finish.</p>
+      <div class="toggles"><label><input type="checkbox" id="labOn" /><span>Safe mode on<small>Stops the browser saving passwords, addresses and cards. Your earlier settings are restored when you turn it off.</small></span></label></div>
+      <p class="hint" id="labMsg"></p>
+      <h3>End my session</h3>
+      <p class="hint">Deletes cookies, cache, history, form data, saved site data and the download list for the time range below, then closes the other tabs. Needs your permission once.</p>
+      <div class="row wrap"><label>Time range <select id="labRange"><option value="3600000">Last hour</option><option value="86400000">Last 24 hours</option><option value="604800000">Last week</option><option value="0">Everything</option></select></label><button id="labWipe" class="danger">End session and wipe</button></div>
+      <p class="hint">This wipes browsing data for everyone using this browser profile in that range, including your own saved logins.</p>
+    </section>
+
+    <section id="p-scan" class="panel">
+      <h2>Browser scan</h2>
+      <p class="lead">Looks at the extensions you have installed and a few browser safety settings. Nothing is uploaded or stored. Needs your permission to list extensions.</p>
+      <div class="row"><button id="scanGo" class="primary">Scan now</button></div>
+      <div id="scanOut"></div>
+    </section>
+
+    <section id="p-pw" class="panel">
+      <h2>Password tools</h2>
+      <p class="lead">Nothing you type here is stored.</p>
+      <label>Password to test<input id="pwIn" type="password" autocomplete="off" /></label>
+      <div id="pwMeter" class="hint"></div>
+      <div class="row wrap"><button id="pwBreach" class="primary">Check if it appeared in a breach</button></div>
+      <p class="hint">The breach check sends only the first 5 characters of the password's SHA-1 hash to the Have I Been Pwned range service. The password never leaves this device. It asks your permission first.</p>
+      <div id="pwOut"></div>
+      <h3>Generator</h3>
+      <div class="row wrap"><label>Length <input id="gnLen" type="number" min="12" max="64" value="20" style="width:80px" /></label><button id="gnGo">Generate</button><button id="gnCopy">Copy</button></div>
+      <input id="gnOut" readonly spellcheck="false" style="width:100%" />
     </section>
 
     <section id="p-lists" class="panel">
@@ -169,6 +230,7 @@
   </main>
   <script src="../core/suite-rules.js"></script>
   <script src="../core/hackbar-core.js"></script>
+  <script src="../core/scam-text.js"></script>
   <script src="suite.js"></script>
 </body>
 </html>
