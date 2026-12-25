@@ -13,6 +13,7 @@
     <nav id="nav">
       <button data-p="site" class="on">This site</button>
       <button data-p="scam">Scam check</button>
+      <button data-p="insp">Link, QR &amp; file</button>
       <button data-p="after">After a scam</button>
       <button data-p="lab">Shared computer</button>
       <button data-p="scan">Browser scan</button>
@@ -47,6 +48,16 @@
       <div class="hp" id="s-m"><label>Message, SMS, email or chat text<textarea id="msgIn" rows="6" spellcheck="false" placeholder="Paste the text here"></textarea></label><div class="row"><button id="msgGo" class="primary">Check message</button></div></div>
       <div class="hp" id="s-j"><label>Offer text or recruiter message<textarea id="jobIn" rows="6" spellcheck="false" placeholder="Paste the offer or message here"></textarea></label><div class="row"><button id="jobGo" class="primary">Check offer</button></div></div>
       <div id="scOut"></div>
+    </section>
+
+    <section id="p-insp" class="panel">
+      <h2>Link, QR &amp; file check</h2>
+      <p class="lead">Check a link, a QR code image, a UPI payment string or a downloaded file before you open or pay. Everything happens on this device; nothing is uploaded or saved. Results are guesses from programmed rules: they can miss threats, and they are not an antivirus.</p>
+      <div class="subnav" id="inNav"><button data-s="l" class="on">Link or UPI</button><button data-s="q">QR image</button><button data-s="f">File</button></div>
+      <div class="hp on" id="i-l"><label>Link or UPI string<textarea id="inLink" rows="3" spellcheck="false" placeholder="https://... or upi://pay?..."></textarea></label><div class="row"><button id="inLinkGo" class="primary">Check</button></div></div>
+      <div class="hp" id="i-q"><label>Photo or screenshot of a QR code<input type="file" id="inQr" accept="image/png,image/jpeg,image/webp" /></label><p class="hint">The code is decoded here, shown to you, and then checked. It is never opened automatically.</p></div>
+      <div class="hp" id="i-f"><label>File to inspect (up to 25 MB)<input type="file" id="inFile" /></label><p class="hint">Reads the file in memory only. Looks for disguised programs, macros, scripts that hide commands, risky PDFs and archives.</p></div>
+      <div id="inOut"></div>
     </section>
 
     <section id="p-after" class="panel">
@@ -218,7 +229,7 @@
     <section id="p-about" class="panel">
       <h2>About &amp; limits</h2>
       <ul class="plain">
-        <li>Filter lists are converted to the browser's declarativeNetRequest format. That engine cannot run scriptlets, procedural cosmetic filters or regex filters, so this is <b>not</b> a full uBlock Origin replacement.</li>
+        <li>Filter lists are converted to the browser's declarativeNetRequest format. That engine cannot run scriptlets or most procedural filters (only a safe subset of regex, parameter-removal and text-based hiding is supported), so this is <b>not</b> a full uBlock Origin replacement.</li>
         <li>Script control is a CSP-based approximation of NoScript, not a clone. It does not filter plugins by MIME type per site beyond the options shown.</li>
         <li>Learned trackers use cookie evidence seen locally. It is less thorough than Privacy Badger.</li>
         <li>Scam checks are heuristics and can be wrong in both directions.</li>
@@ -231,6 +242,9 @@
   <script src="../core/suite-rules.js"></script>
   <script src="../core/hackbar-core.js"></script>
   <script src="../core/scam-text.js"></script>
+  <script src="../core/analyzer.js"></script>
+  <script src="../core/inspect.js"></script>
+  <script src="../vendor/jsQR.js"></script>
   <script src="suite.js"></script>
 </body>
 </html>
