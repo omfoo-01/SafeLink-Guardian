@@ -90,10 +90,62 @@
     `).join('');
   }
 
+
+  // Plain-language summary in English / Hindi / Marathi, optional read-aloud (browser's own speech engine, on-device).
+  // Language choice lives only in memory. These are simple programmed texts, not a translation of the technical reasons.
+  const PLAIN = {
+    en: {
+      critical: 'This file is very likely dangerous. Do not open it. Remove it, and if it came from a message or a stranger, do not trust the sender.',
+      high: 'This file looks risky. Do not open it unless you are completely sure who sent it and why. If unsure, remove it.',
+      caution: 'This file has a few warning signs. Be careful, and open it only if you trust where it came from.',
+      safe: 'No strong warning signs were found, but this check is only a guess from programmed rules. It is not an antivirus.',
+      note: 'If you already opened it or paid someone, open the "After a scam" guide in the SafeLink Control Center. In India, call 1930.'
+    },
+    hi: {
+      critical: 'यह फ़ाइल बहुत ख़तरनाक हो सकती है। इसे न खोलें। इसे हटा दें। अगर यह किसी संदेश या अजनबी से आई है तो भेजने वाले पर भरोसा न करें।',
+      high: 'यह फ़ाइल जोखिम भरी लगती है। जब तक आप पक्का न जानते हों कि किसने और क्यों भेजी, इसे न खोलें। शक हो तो हटा दें।',
+      caution: 'इस फ़ाइल में कुछ चेतावनी के संकेत हैं। सावधान रहें और तभी खोलें जब आपको इसके स्रोत पर भरोसा हो।',
+      safe: 'कोई बड़ा चेतावनी संकेत नहीं मिला, लेकिन यह जाँच केवल प्रोग्राम किए गए नियमों का अंदाज़ा है। यह एंटीवायरस नहीं है।',
+      note: 'अगर आप इसे खोल चुके हैं या किसी को पैसे भेज दिए हैं, तो SafeLink कंट्रोल सेंटर में "After a scam" गाइड खोलें। भारत में 1930 पर कॉल करें।'
+    },
+    mr: {
+      critical: 'ही फाइल खूप धोकादायक असू शकते. ती उघडू नका. ती काढून टाका. ही फाइल मेसेजमधून किंवा अनोळखी व्यक्तीकडून आली असेल तर पाठवणाऱ्यावर विश्वास ठेवू नका.',
+      high: 'ही फाइल धोकादायक वाटते. कोणी आणि का पाठवली हे नक्की माहीत नसेल तर उघडू नका. शंका असेल तर काढून टाका.',
+      caution: 'या फाइलमध्ये काही धोक्याच्या खुणा आहेत. काळजी घ्या आणि स्रोतावर विश्वास असेल तरच उघडा.',
+      safe: 'मोठी धोक्याची खूण आढळली नाही, पण ही तपासणी फक्त प्रोग्राम केलेल्या नियमांचा अंदाज आहे. हे अँटीव्हायरस नाही.',
+      note: 'तुम्ही ती उघडली असेल किंवा कोणाला पैसे पाठवले असतील, तर SafeLink कंट्रोल सेंटरमधील "After a scam" मार्गदर्शक उघडा. भारतात 1930 वर कॉल करा.'
+    }
+  };
+  const SPEECH = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' };
+  let plainLang = 'en';
+  let plainSev = 'high';
+  function showPlain() {
+    const t = PLAIN[plainLang] || PLAIN.en;
+    const key = ['critical', 'high', 'caution', 'safe'].includes(plainSev) ? plainSev : 'high';
+    const box = document.getElementById('plainText');
+    if (box) box.textContent = t[key] + ' ' + t.note;
+    document.querySelectorAll('#plainLang button[data-l]').forEach((b) => b.classList.toggle('btn-primary', b.dataset.l === plainLang));
+  }
+  document.querySelectorAll('#plainLang button[data-l]').forEach((b) => b.addEventListener('click', () => { plainLang = b.dataset.l; showPlain(); }));
+  const speakBtn = document.getElementById('plainSpeak');
+  if (speakBtn) {
+    if (!('speechSynthesis' in window)) speakBtn.classList.add('hidden');
+    else speakBtn.addEventListener('click', () => {
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(document.getElementById('plainText').textContent);
+        u.lang = SPEECH[plainLang] || 'en-IN';
+        speechSynthesis.speak(u);
+      } catch (_) { /* speech is optional */ }
+    });
+  }
+  showPlain();
+
   function renderWarning(warning) {
     activeWarning = warning;
     const a = warning.analysis;
     const sev = a.severity || 'high';
+    plainSev = sev; showPlain();
     els.card.className = `card sev-${sev}`;
     els.severityBadge.className = `badge badge-${sev}`;
     els.severityBadge.textContent = `${a.severityLabel || 'Warning'} · Score ${a.score}/100`;
