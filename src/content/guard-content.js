@@ -166,18 +166,19 @@
     if (scans < 3) scheduleScan(scans === 1 ? 3500 : 9000);
   }
 
+  let bannerHost = null, bannerRoot = null;
   function showBanner(res) {
-    let host = document.getElementById('safelink-guard-banner');
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'safelink-guard-banner';
-      host.style.cssText = 'all:initial;position:fixed;top:0;left:0;right:0;z-index:2147483647;';
-      (document.documentElement || document.body).appendChild(host);
-      host.attachShadow({ mode: 'open' });
+    // Keep our own references (never look the banner up by ID: a page can create a decoy first).
+    if (!bannerHost || !bannerHost.isConnected) {
+      bannerHost = document.createElement('div');
+      bannerHost.style.cssText = 'all:initial !important;display:block !important;visibility:visible !important;opacity:1 !important;position:fixed !important;top:0 !important;left:0 !important;right:0 !important;z-index:2147483647 !important;';
+      (document.documentElement || document.body).appendChild(bannerHost);
+      bannerRoot = bannerHost.attachShadow({ mode: 'closed' });
     }
+    const host = bannerHost;
     const crit = res.severity === 'critical';
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    host.shadowRoot.innerHTML = `
+    bannerRoot.innerHTML = `
       <style>
         .bar{font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;color:#fff;background:${crit ? '#b91c1c' : '#c2410c'};padding:12px 16px;box-shadow:0 2px 12px rgba(0,0,0,.35);display:flex;gap:14px;align-items:flex-start}
         .t{font-weight:700;font-size:15px;margin-bottom:2px}.r{opacity:.95;margin:0;padding-left:18px}.r li{margin:1px 0}
@@ -189,8 +190,8 @@
         <ul class="r">${res.reasons.slice(0, 3).map((r) => `<li>${esc(r.title)}</li>`).join('')}</ul>
         <div style="opacity:.85;font-size:12px;margin-top:4px">This is an automatic warning from programmed rules (a guess, not proof) and can be wrong. Do not call numbers, install files or enter passwords here unless you are sure.</div></div>
         <div class="btns"><button class="leave">Leave page</button><button class="dismiss">Dismiss</button></div></div>`;
-    host.shadowRoot.querySelector('.leave').onclick = () => { if (history.length > 1) history.back(); else location.href = 'about:blank'; };
-    host.shadowRoot.querySelector('.dismiss').onclick = () => { dismissed = true; host.remove(); };
+    bannerRoot.querySelector('.leave').onclick = () => { if (history.length > 1) history.back(); else location.href = 'about:blank'; };
+    bannerRoot.querySelector('.dismiss').onclick = () => { dismissed = true; host.remove(); };
   }
 
   // ---- boot ----
@@ -198,7 +199,6 @@
     const res = await send({ type: 'GS_PAGE_CONFIG' });
     if (!res || !res.ok) return;
     cfg = res;
-    window.postMessage({ __sgCfg: 1, cfg: { gpc: !!(res.privacy && res.privacy.gpc), canvasDetect: !!(res.privacy && res.privacy.canvasDetect), fpShield: !!(res.privacy && res.privacy.fpShield) && !res.paused, notificationGuard: !!(res.guard && res.guard.notificationGuard) } }, location.origin === 'null' ? '*' : location.origin);
     startCosmetic();
     startLinkCleaner();
     if (isTop && !res.paused) {

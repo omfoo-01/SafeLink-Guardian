@@ -24,6 +24,7 @@
   let lastClipboardPreview = '';
   let lastReport = null;
   let bannerHost = null;
+  const confirmedLinks = new WeakMap(); // link -> address the user was already warned about
   let mutationTimer = null;
   const qaDiagnostics = [];
   let visualOverlayHost = null;
@@ -685,7 +686,7 @@
         domainIndex
       });
       const hasDisguisedArchive = urlRes.reasons.some((r) => r.code === 'DISGUISED_ARCHIVE');
-      if ((check.isDisguised || hasDisguisedArchive || urlRes.score >= 45) && !anchor.dataset.safelinkConfirmed) {
+      if ((check.isDisguised || hasDisguisedArchive || urlRes.score >= 45) && confirmedLinks.get(anchor) !== href) {
         event.preventDefault();
         event.stopPropagation();
         const combinedScore = Math.min(100, Math.max(urlRes.score, check.extRes.score));
@@ -703,7 +704,7 @@
           linkTarget: href
         });
         // Allow user to click again after seeing warning if they intentionally want informed control
-        anchor.dataset.safelinkConfirmed = '1';
+        confirmedLinks.set(anchor, href);
       }
     },
     true
@@ -1122,7 +1123,7 @@
       sendResponse({
         ok: true,
         diagnostics: {
-          capturedSincePageLoad: true,
+          capturedSincePageLoad: false,
           events: qaDiagnostics.slice(-150),
           page: { url: location.href, title: document.title },
           viewport: { width: window.innerWidth, height: window.innerHeight, devicePixelRatio: window.devicePixelRatio },
