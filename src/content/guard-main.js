@@ -10,20 +10,17 @@
   if (window.__safelinkGuardMain) return;
   Object.defineProperty(window, '__safelinkGuardMain', { value: true });
 
-  const cfg = { gpc: true, canvasDetect: true, notificationGuard: true, fpShield: true };
+  // Protections are on unless the extension's own registered scripts set an "off" flag (see syncGuardFlags in suite.js).
+  // Page messages are never read as settings, and guard-lock.js pins every flag before any page script runs.
+  const on = (flag) => window[flag] !== true;
   const signals = { beforeunload: false, alerts: 0, fullscreen: false, pushState: 0 };
   let sigTimer = 0;
   const reportedFp = new Set();
   const post = (data) => { try { window.postMessage(Object.assign({ __sg: 1 }, data), location.origin === 'null' ? '*' : location.origin); } catch (_) {} };
 
-  window.addEventListener('message', (e) => {
-    if (e.source !== window || !e.data || e.data.__sgCfg !== 1 || typeof e.data.cfg !== 'object') return;
-    for (const k of Object.keys(cfg)) if (typeof e.data.cfg[k] === 'boolean') cfg[k] = e.data.cfg[k];
-  });
-
   // ---- GPC ----
   try {
-    Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { configurable: true, enumerable: true, get() { return cfg.gpc ? true : undefined; } });
+    Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { configurable: true, enumerable: true, get() { return on('__sgGpcOff') ? true : undefined; } });
   } catch (_) { /* ignore */ }
 
   // ---- helpers ----
@@ -68,7 +65,7 @@
     const origToData = HTMLCanvasElement.prototype.toDataURL;
     const origToBlob = HTMLCanvasElement.prototype.toBlob;
     const noisyCopy = (cv) => {
-      if (!cfg.fpShield || window.__sgFpOff || !is2d(cv)) return null;
+      if (!on('__sgFpOff') || !is2d(cv)) return null;
       try {
         const copy = document.createElement('canvas'); copy.width = cv.width; copy.height = cv.height;
         const c2 = origGetContext.call(copy, '2d'); c2.drawImage(cv, 0, 0);
@@ -78,7 +75,7 @@
     };
     Object.defineProperty(CanvasRenderingContext2D.prototype, 'getImageData', { configurable: true, writable: true, value: function () {
       const img = origGet.apply(this, arguments);
-      try { if (cfg.fpShield && !window.__sgFpOff && is2d(this.canvas)) noisePixels(img.data); } catch (_) { /* ignore */ }
+      try { if (on('__sgFpOff') && is2d(this.canvas)) noisePixels(img.data); } catch (_) { /* ignore */ }
       return img; } });
     Object.defineProperty(HTMLCanvasElement.prototype, 'toDataURL', { configurable: true, writable: true, value: function () { const c = noisyCopy(this); return origToData.apply(c || this, arguments); } });
     Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', { configurable: true, writable: true, value: function () { const c = noisyCopy(this); return origToBlob.apply(c || this, arguments); } });
@@ -87,7 +84,7 @@
       Object.defineProperty(OfflineAudioContext.prototype, 'startRendering', { configurable: true, writable: true, value: function () {
         const r = origRender.apply(this, arguments);
         if (!r || typeof r.then !== 'function') return r;
-        return r.then((buf) => { try { if (cfg.fpShield && !window.__sgFpOff) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += 97) d[i] += ((mix(i + c) & 0xffff) / 65535 - 0.5) * 2e-7; } } catch (_) { /* ignore */ } return buf; }); } });
+        return r.then((buf) => { try { if (on('__sgFpOff')) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += 97) d[i] += ((mix(i + c) & 0xffff) / 65535 - 0.5) * 2e-7; } } catch (_) { /* ignore */ } return buf; }); } });
     }
   } catch (_) { /* ignore */ }
 
@@ -100,7 +97,7 @@
       Object.defineProperty(ctxProto, name, { configurable: true, writable: true, value: function () { try { texted.add(this.canvas); } catch (_) {} return orig.apply(this, arguments); } });
     }
     const flag = (canvas) => {
-      if (!cfg.canvasDetect) return;
+      if (!on('__sgCanvasDetectOff')) return;
       try {
         if (!texted.has(canvas) || canvas.width * canvas.height < 256) return;
         const url = callerScriptUrl();
@@ -126,7 +123,7 @@
       const orig = Notification.requestPermission.bind(Notification);
       Object.defineProperty(Notification, 'requestPermission', { configurable: true, writable: true, value: function (cb) {
         const active = navigator.userActivation ? navigator.userActivation.isActive : true;
-        if (cfg.notificationGuard && !active) {
+        if (on('__sgNotifOff') && !active) {
           post({ kind: 'notif-blocked' });
           const result = Notification.permission === 'granted' ? 'granted' : 'default';
           if (typeof cb === 'function') { try { cb(result); } catch (_) {} }

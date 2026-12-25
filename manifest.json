@@ -57,21 +57,12 @@
         "https://*/*"
       ],
       "js": [
-        "src/content/diagnostics-main.js"
-      ],
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
-    {
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
-      "js": [
         "src/content/clickfix-main.js"
       ],
       "run_at": "document_start",
-      "world": "MAIN"
+      "world": "MAIN",
+      "all_frames": true,
+      "match_origin_as_fallback": true
     },
     {
       "matches": [

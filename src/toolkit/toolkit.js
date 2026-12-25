@@ -42,6 +42,9 @@
     }
     chip.textContent = activeTab.title || new URL(activeTab.url).hostname;
     chip.title = activeTab.url;
+    // Console diagnostics are collected only on the tab the toolkit is testing, from this point on.
+    try { await chrome.scripting.executeScript({ target: { tabId: activeTab.id }, world: 'MAIN', files: ['src/content/diagnostics-main.js'] }); }
+    catch (_) { /* restricted page: the other tools still work */ }
     return true;
   }
 

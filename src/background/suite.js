@@ -146,21 +146,28 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
   }
 
 
-  // The fingerprint shield must be switched off *synchronously* on sites where the user paused protection (or everywhere if they turned it off),
-  // because a page's own inline script can read the canvas before any message round-trip finishes. A tiny registered MAIN-world script sets a flag first.
-  async function syncFpOffScript() {
+  // Page-world settings must apply *synchronously*, because a page's own inline script can run before any message round-trip finishes,
+  // and they must not be forgeable by the page. So small MAIN-world scripts are registered that set locked flags; guard-lock.js runs last.
+  async function syncGuardFlags() {
     const sc = chrome.scripting;
     if (!sc || !sc.registerContentScripts) return;
-    const ID = 'sg-fp-off';
-    let matches = [];
-    if (!state.privacy.fpShield) matches = ['http://*/*', 'https://*/*'];
-    else matches = state.pausedSites.slice(0, 200).flatMap((h) => ['*://' + h + '/*', '*://*.' + h + '/*']);
+    const file = (n) => 'src/content/' + n + '.js';
+    const ALL = ['http://*/*', 'https://*/*'];
+    const off = [];
+    if (!state.guard.notificationGuard) off.push(file('notif-off'));
+    if (!state.privacy.canvasDetect) off.push(file('canvas-off'));
+    if (!state.privacy.gpc) off.push(file('gpc-off'));
+    const paused = state.pausedSites.slice(0, 200).flatMap((h) => ['*://' + h + '/*', '*://*.' + h + '/*']);
+    const fpOff = state.privacy.fpShield ? [] : [file('fp-off')];
+    const base = { runAt: 'document_start', allFrames: true, world: 'MAIN', persistAcrossSessions: true };
+    const defs = [Object.assign({ id: 'sg-flags', js: [...fpOff, ...off, file('guard-lock')], matches: ALL, excludeMatches: paused }, base)];
+    if (paused.length) defs.push(Object.assign({ id: 'sg-flags-paused', js: [file('fp-off'), ...off, file('guard-lock')], matches: paused }, base));
     try {
-      const have = (await sc.getRegisteredContentScripts({ ids: [ID] })) || [];
-      if (!matches.length) { if (have.length) await sc.unregisterContentScripts({ ids: [ID] }); return; }
-      const def = { id: ID, js: ['src/content/fp-off.js'], matches, runAt: 'document_start', allFrames: true, world: 'MAIN', persistAcrossSessions: true };
-      if (have.length) await sc.updateContentScripts([def]); else await sc.registerContentScripts([def]);
-    } catch (e) { console.warn('[SafeLink suite] fp-off script:', e && e.message); }
+      // 'sg-fp-off' is the registration used by earlier versions.
+      const have = (await sc.getRegisteredContentScripts({ ids: ['sg-fp-off', 'sg-flags', 'sg-flags-paused'] })) || [];
+      if (have.length) await sc.unregisterContentScripts({ ids: have.map((d) => d.id) });
+      await sc.registerContentScripts(defs);
+    } catch (e) { console.warn('[SafeLink suite] guard flag scripts:', e && e.message); }
   }
 
   function syncAll() {
@@ -181,7 +188,7 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
       await replaceRange(RANGES.noscript, S.buildNoscriptRules(state.noscript));
       await replaceRange(RANGES.badger, state.badger.enabled ? S.buildBadgerRules(state.badger.state) : []);
       await replaceRange(RANGES.privacy, S.buildPrivacyHeaderRules(state.privacy));
-      await syncFpOffScript();
+      await syncGuardFlags();
       scheduleSave();
     });
   }
@@ -390,8 +397,12 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
       const t = tabs[sender.tab.id];
       if (!t) return { ok: true };
       if (message.kind === 'fp' && typeof message.scriptUrl === 'string') {
+        let h = ''; try { h = new URL(message.scriptUrl).hostname.toLowerCase(); } catch (_) {}
+        // The page can forge this message, so treat it as weak evidence: the named host must really have served a script
+        // to this tab, and one page load can report only a few hosts.
+        const seen = t.domains[h.replace(/^www\./, '')];
+        if (!seen || !seen.types.script || t.signals.fp >= 3) return { ok: true };
         t.signals.fp++;
-        let h = ''; try { h = new URL(message.scriptUrl).hostname; } catch (_) {}
         if (h && state.badger.enabled && state.privacy.canvasDetect && S.isThirdParty(h, t.host)) learn(t.host, h);
       } else if (message.kind === 'notif-blocked') t.signals.notif++;
       else if (message.kind === 'guard' && message.report && typeof message.report === 'object') {

@@ -137,8 +137,9 @@
     }
   }
 
-  // Watch copy events injecting sneaky clipboardData payloads
-  document.addEventListener(
+  // Watch copy events injecting sneaky clipboardData payloads.
+  // Registered on window in the capture phase at document_start, so it runs before any page listener.
+  window.addEventListener(
     'copy',
     (event) => {
       try {
