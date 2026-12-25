@@ -294,6 +294,44 @@
   $('msgGo').addEventListener('click', () => { const r = T.analyzeMessage($('msgIn').value); if (r.empty) return toast('Paste some text first'); showResult(r); });
   $('jobGo').addEventListener('click', () => { const r = T.analyzeJobOffer($('jobIn').value); if (r.empty) return toast('Paste some text first'); showResult(r); });
 
+
+  // ---- link, QR and file inspector (offline) ----
+  const INS = window.SafeLinkInspect;
+  $('inNav').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; $('inNav').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll('#p-insp .hp').forEach((p) => p.classList.toggle('on', p.id === 'i-' + b.dataset.s)); clear($('inOut')); });
+  function showInspect(res, heading) {
+    const out = clear($('inOut'));
+    if (res.empty) { toast('Enter something first'); return; }
+    out.append(el('div', { class: 'verdict ' + res.verdict }, el('h3', {}, res.label), heading ? el('div', { class: 'hint' }, heading) : null, el('div', { class: 'hint' }, T.DISCLAIMER)));
+    if (res.payee) out.append(el('div', { class: 'find warn' }, el('b', {}, 'Pay to: ' + (res.payee.name || '(no name)')), el('div', { class: 'hint' }, 'UPI ID ' + res.payee.vpa + (res.payee.amount ? ' | amount INR ' + res.payee.amount : '') + (res.payee.note ? ' | note: ' + res.payee.note : ''))));
+    for (const f of res.findings) out.append(el('div', { class: 'find ' + (f.sev === 'bad' ? 'bad' : 'warn') }, el('b', {}, f.title), f.detail ? el('div', { class: 'hint' }, f.detail) : null));
+    if (res.kind === 'file' && res.detected) out.append(el('div', { class: 'hint' }, 'Detected type: ' + res.detected + ' | size ' + res.size + ' bytes'));
+    if (res.verdict !== 'no_signs') out.append(el('div', { class: 'row wrap' }, el('a', { class: 'btnlink', href: 'tel:1930' }, 'Call 1930 if money is involved')));
+  }
+  $('inLinkGo').addEventListener('click', () => showInspect(INS.inspectLink($('inLink').value)));
+  $('inQr').addEventListener('change', async (ev) => {
+    const file = ev.target.files && ev.target.files[0]; if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 10 * 1024 * 1024) return toast('Use a PNG, JPG or WebP image under 10 MB');
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(bmp.width * scale)); cv.height = Math.max(1, Math.round(bmp.height * scale));
+      const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+      const img = cx.getImageData(0, 0, cv.width, cv.height);
+      const code = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+      if (!code || !code.data) { clear($('inOut')).append(el('div', { class: 'warn' }, 'No QR code found. Try a sharper, closer image.')); return; }
+      showInspect(INS.inspectLink(code.data), 'The QR code contains (not opened): ' + code.data.slice(0, 300));
+    } catch (_) { toast('Could not read that image'); }
+    ev.target.value = '';
+  });
+  $('inFile').addEventListener('change', async (ev) => {
+    const file = ev.target.files && ev.target.files[0]; if (!file) return;
+    if (file.size > 25 * 1024 * 1024) return toast('File is over 25 MB');
+    const buf = new Uint8Array(await file.arrayBuffer());
+    showInspect(INS.inspectFile(file.name, buf), file.name);
+    ev.target.value = '';
+  });
+
   // ---- after a scam ----
   function drawSteps() {
     const lang = $('afLang').value; const box = clear($('afSteps'));
