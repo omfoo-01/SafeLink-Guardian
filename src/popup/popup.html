@@ -20,10 +20,10 @@
   </header>
 
   <nav class="tabs" role="tablist" aria-label="SafeLink sections">
-    <button class="tab active" role="tab" aria-selected="true" data-tab="shield">Protect</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="check">Check</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="more">Settings</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="privacy">Privacy</button>
+    <button class="tab active" role="tab" aria-selected="true" data-tab="shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/></svg><span>Protect</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="check"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg><span>Check</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span>Privacy</span></button>
   </nav>
 
   <main class="content">
@@ -44,6 +44,7 @@
           <span class="badge badge-safe" id="pageSeverityBadge">Protected</span>
           <h2 id="pageVerdict">Safe to Browse</h2>
           <p id="pageHost">Current tab looks clean</p>
+          <button id="btnWhy" class="why-btn hidden" type="button" aria-expanded="false">Why?</button>
         </div>
       </div>
 
@@ -68,7 +69,7 @@
         <button id="openSuite" class="btn btn-primary btn-block" type="button">Open Control Center</button>
       </div>
 
-      <div id="pageReasonsWrap" class="reasons-wrap hidden">
+      <div id="pageReasonsWrap" class="reasons-wrap hidden collapsed">
         <h3 class="section-label">Why this page was flagged</h3>
         <ul id="pageReasons" class="reason-list"></ul>
       </div>
@@ -76,7 +77,7 @@
       <div class="dom-pills hidden" id="domPills"></div>
 
       <div class="toggles-card">
-        <h3 class="section-label">3-Layer Protection</h3>
+        <h3 class="section-label">Core protection</h3>
         <label class="toggle-row">
           <div>
             <strong>URL &amp; DOM Check</strong>
@@ -188,6 +189,16 @@
 
     <!-- TAB 5: PRIVACY (Public IP, WebRTC, Reputation) -->
     <section class="panel" id="tab-privacy" role="tabpanel">
+      <div class="toggles-card sees-card">
+        <h3 class="section-label">What this extension sees</h3>
+        <ul class="sees-list">
+          <li><b>Reads</b><span>the address of pages you open, on your device only, to check them.</span></li>
+          <li><b>Stores</b><span>only your settings. Download warnings and tracker logs vanish when the browser closes.</span></li>
+          <li><b>Never sends</b><span>your history, page content, passwords or any personal data.</span></li>
+          <li><b>Optional online</b><span>features are off until you turn them on, and each one says what it contacts.</span></li>
+        </ul>
+      </div>
+
       <div class="card-block">
         <h3 class="section-label">Public IP Exposure</h3>
         <p class="small-note">Fetches your current public IP from ipify only when you press the button. This shares a lookup request with that provider.</p>
@@ -224,7 +235,7 @@
     <section class="panel" id="tab-more" role="tabpanel">
       <div class="card-block">
         <div class="block-head">
-          <h3 class="section-label">Recent Flagged Downloads</h3>
+          <h3 class="section-label">Flagged downloads</h3>
           <button class="link-btn" id="btnClearHistory">Clear</button>
         </div>
         <div id="warningsList" class="warnings-list">
@@ -233,7 +244,7 @@
       </div>
 
       <div class="card-block">
-        <h3 class="section-label">Offline URLhaus Threat List</h3>
+        <h3 class="section-label">Known-bad site list</h3>
         <p class="small-note" id="threatMeta">Bundled offline list loaded (₹0 server cost).</p>
         <label class="toggle-row compact">
           <div>

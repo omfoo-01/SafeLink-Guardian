@@ -18,18 +18,18 @@
       <button data-p="insp">Link, QR &amp; file</button>
       <button data-p="after">After a scam</button>
       <span class="grp">Protection</span>
-      <button data-p="guard">Scam guard</button>
-      <button data-p="lists">Filter lists</button>
+      <button data-p="guard">Page warnings</button>
+      <button data-p="lists">Ad &amp; tracker lists</button>
       <button data-p="noscript">Script control</button>
-      <button data-p="firewall">Firewall</button>
-      <button data-p="badger">Learned trackers</button>
+      <button data-p="firewall">Block rules</button>
+      <button data-p="badger">Trackers found</button>
       <span class="grp">Privacy &amp; safety</span>
       <button data-p="privacy">Privacy</button>
       <button data-p="pw">Passwords</button>
       <button data-p="lab">Shared computer</button>
       <button data-p="scan">Browser scan</button>
       <span class="grp">Advanced</span>
-      <button data-p="logger">Request log</button>
+      <button data-p="logger">Network log</button>
       <button data-p="hackbar">Toolkit</button>
       <button data-p="about">About &amp; limits</button>
     </nav>
@@ -111,7 +111,7 @@
     </section>
 
     <section id="p-lists" class="panel">
-      <h2>Filter lists</h2>
+      <h2>Ad &amp; tracker lists</h2>
       <p class="lead">Static rulesets run inside the browser's own blocking engine, so they keep working even when the extension is idle.</p>
       <div id="listToggles" class="toggles"></div>
       <h3>My filters</h3>
@@ -121,8 +121,8 @@
     </section>
 
     <section id="p-firewall" class="panel">
-      <h2>Dynamic site firewall</h2>
-      <p class="lead">uBlock-style rules: for a site, decide what a destination may load. Allow beats block. Rules are per site, or <code>*</code> for everywhere.</p>
+      <h2>Block rules</h2>
+      <p class="lead">Decide, for each site, what other sites it may load from. "Allow" beats "block". Rules are per site, or <code>*</code> for everywhere.</p>
       <div class="row wrap">
         <input id="fwSite" placeholder="site (e.g. news.com or *)" value="*" />
         <input id="fwDest" placeholder="destination (e.g. cdn.example.net or *)" />
@@ -158,14 +158,14 @@
     </section>
 
     <section id="p-badger" class="panel">
-      <h2>Learned trackers</h2>
+      <h2>Trackers found</h2>
       <p class="lead">Like Privacy Badger, nothing is pre-listed here. A third-party domain seen carrying an identifying cookie on <b id="bgThr">3</b> or more different sites is blocked (or has its cookies blocked if many sites depend on it).</p>
       <div class="row"><label class="sw"><input type="checkbox" id="bgOn" /> Learning enabled</label><button id="bgClear" class="danger">Forget everything learned</button></div>
       <table class="tbl"><thead><tr><th>Domain</th><th>Seen on</th><th>Decision</th><th>Your override</th></tr></thead><tbody id="bgBody"></tbody></table>
     </section>
 
     <section id="p-guard" class="panel">
-      <h2>Scam guard</h2>
+      <h2>Page warnings</h2>
       <p class="lead">Checks pages for common scam patterns as they load. These are heuristics, so a warning means "look carefully", not proof.</p>
       <div id="guardToggles" class="toggles"></div>
     </section>
@@ -176,7 +176,7 @@
     </section>
 
     <section id="p-logger" class="panel">
-      <h2>Request log</h2>
+      <h2>Network log</h2>
       <div class="row"><label>Tab <select id="logTab"></select></label><button id="logRefresh">Refresh</button></div>
       <p class="hint" id="logInfo"></p>
       <table class="tbl"><thead><tr><th>Type</th><th>Blocked URL</th></tr></thead><tbody id="logBody"></tbody></table>
