@@ -449,3 +449,17 @@
   $('gnCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('gnOut').value); toast('Copied'); } catch (_) { toast('Copy failed'); } });
   $('gnGo').click();
 })();
+
+(function () {
+  const q = document.getElementById('navSearch'); if (!q) return;
+  q.addEventListener('input', () => {
+    const v = q.value.trim().toLowerCase(); let grp = null, any = false;
+    const items = Array.from(document.querySelectorAll('#nav > *'));
+    items.forEach((el) => {
+      if (el.classList.contains('grp')) { if (grp) grp.hidden = !any; grp = el; any = false; return; }
+      const show = !v || el.textContent.toLowerCase().includes(v) || (el.dataset.en || '').toLowerCase().includes(v);
+      el.hidden = !show; if (show) any = true;
+    });
+    if (grp) grp.hidden = !any;
+  });
+})();

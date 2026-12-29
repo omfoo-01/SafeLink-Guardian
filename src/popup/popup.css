@@ -49,7 +49,7 @@ body {
 .tabs {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  background: #fff;
+  background: var(--sl-surface);
   border-bottom: 1px solid var(--sl-border);
 }
 
@@ -246,7 +246,7 @@ body {
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--sl-surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
   transition: transform 0.16s ease;
 }
@@ -268,7 +268,7 @@ body {
 .stats-bar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: #fff;
+  background: var(--sl-surface);
   border: 1px solid var(--sl-border);
   border-radius: var(--sl-radius);
   padding: 8px 6px;
@@ -584,3 +584,14 @@ body {
 .sees-list li:last-child { border: 0; }
 .sees-list b { flex: none; width: 92px; color: var(--sl-navy); }
 .sees-list span { color: var(--sl-muted); }
+
+/* ---- welcome card, language row, dark-mode fixes ---- */
+.welcome-card { background: var(--sl-teal-soft); border: 1px solid var(--sl-border); border-radius: var(--sl-radius); padding: 12px 14px; margin-bottom: 10px; }
+.welcome-card h3 { margin: 0 0 6px; font-size: 14px; color: var(--sl-navy); }
+.welcome-card ol { margin: 0 0 10px; padding-left: 18px; font-size: 12.5px; color: var(--sl-muted); }
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lang-row select { padding: 6px 8px; border: 1px solid var(--sl-border); border-radius: 8px; background: var(--sl-surface); color: var(--sl-text); font: inherit; }
+.tabs { background: var(--sl-surface); }
+.empty-note { text-align: center; padding: 14px 8px; color: var(--sl-subtle); font-size: 12.5px; }
+.site-select select { color: var(--sl-text); }
+@media (prefers-color-scheme: dark) { .toggle-row .switch { background: #334155; } .score-ring circle:first-child { stroke: rgba(255,255,255,0.12); } }

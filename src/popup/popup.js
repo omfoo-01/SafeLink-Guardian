@@ -162,12 +162,12 @@
       ? 'Trusted by You'
       : (report.isTrusted && score < 20 ? 'Verified Trusted' : (report.severityLabel || 'Safe'));
     els.pageVerdict.textContent = sev === 'critical'
-      ? 'Dangerous page'
+      ? (window.SLI18n ? window.SLI18n.t : (k, f) => f)('v.critical', 'Dangerous page')
       : sev === 'high'
-      ? 'Risky page'
+      ? (window.SLI18n ? window.SLI18n.t : (k, f) => f)('v.high', 'Risky page')
       : sev === 'caution'
-      ? 'Be careful'
-      : 'Looks safe';
+      ? (window.SLI18n ? window.SLI18n.t : (k, f) => f)('v.caution', 'Be careful')
+      : (window.SLI18n ? window.SLI18n.t : (k, f) => f)('v.safe', 'Looks safe');
     els.pageHost.textContent = report.host || tabUrl || 'Active tab';
 
     if (activeHost && (score >= 20 || report.isAllowlisted)) {
@@ -873,5 +873,19 @@
 
 (function () {
   const b = document.getElementById('btnWhy'), w = document.getElementById('pageReasonsWrap');
-  if (b && w) b.addEventListener('click', () => { const open = w.classList.toggle('collapsed') === false; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Hide' : 'Why?'; });
+  if (b && w) b.addEventListener('click', () => { const open = w.classList.toggle('collapsed') === false; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? (window.SLI18n ? window.SLI18n.t : (k, f) => f)('hide', 'Hide') : (window.SLI18n ? window.SLI18n.t : (k, f) => f)('why', 'Why?'); });
+})();
+
+(function () {
+  // first-run welcome (a "seen" flag only), language reload, arrow-key navigation for the tabs
+  const wc = document.getElementById('welcomeCard');
+  chrome.storage.local.get('welcomeSeen').then((r) => { if (!r.welcomeSeen && wc) wc.classList.remove('hidden'); }).catch(() => {});
+  const wb = document.getElementById('btnWelcome');
+  if (wb) wb.addEventListener('click', () => { wc.classList.add('hidden'); chrome.storage.local.set({ welcomeSeen: true }).catch(() => {}); });
+  document.addEventListener('sl-lang', () => location.reload());
+  const tabs = Array.from(document.querySelectorAll('.tabs .tab'));
+  tabs.forEach((tb, i) => tb.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; n.focus(); n.click(); e.preventDefault();
+  }));
 })();
