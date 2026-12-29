@@ -133,6 +133,8 @@ let tabReports = {};
 let downloadWarnings = {};
 const allowedDownloadIds = new Set();
 const inspectedDownloadIds = new Set();
+// Session data (tab reports, download warnings) must never be readable by content scripts.
+try { if (chrome.storage.session && chrome.storage.session.setAccessLevel) chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }); } catch (_) { /* older browsers */ }
 let initPromise = null;
 let isInitialized = false;
 

@@ -61,7 +61,7 @@
     '0': 'o', '1': 'l', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b',
     'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'х': 'x', 'у': 'y',
     'і': 'i', 'ј': 'j', 'ѕ': 's', 'ɡ': 'g', 'ⅼ': 'l', 'ı': 'i', 'ν': 'v',
-    'α': 'a', 'ε': 'e', 'ο': 'o', 'ρ': 'p', 'τ': 't'
+    'α': 'a', 'ε': 'e', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'ӏ': 'l', 'ԁ': 'd', 'ԛ': 'q', 'ɑ': 'a', 'һ': 'h', 'к': 'k', 'м': 'm', 'н': 'h', 'т': 't', 'в': 'b'
   };
 
   const CLICKFIX_COMMAND_PATTERNS = [
@@ -382,6 +382,47 @@
   // Real, well-known sites that look similar to a protected domain (e.g. cython.org vs python.org).
   const KNOWN_LEGIT_LOOKALIKES = ['cython.org', 'jython.org', 'pypy.org', 'gitlab.com', 'mygoogle.com', 'gitea.com', 'bitbucket.org', 'codeberg.org', 'kaggle.io', 'notion.so'];
 
+  // RFC 3492 Punycode decoder (labels only) and a coarse script classifier.
+  function decodeLabel(label) {
+    if (!label.startsWith('xn--')) return label;
+    try {
+      const input = label.slice(4);
+      const b = input.lastIndexOf('-');
+      const out = b > 0 ? Array.from(input.slice(0, b), (c) => c.codePointAt(0)) : [];
+      let n = 128, i = 0, bias = 72;
+      const adapt = (delta, num, first) => {
+        delta = first ? Math.floor(delta / 700) : delta >> 1; delta += Math.floor(delta / num);
+        let k = 0; while (delta > 455) { delta = Math.floor(delta / 35); k += 36; }
+        return k + Math.floor(36 * delta / (delta + 38));
+      };
+      for (let idx = b > 0 ? b + 1 : 0; idx < input.length;) {
+        const oldi = i; let w = 1;
+        for (let k = 36; ; k += 36) {
+          const c = input.charCodeAt(idx++); if (Number.isNaN(c)) return label;
+          const d = c - 48 < 10 ? c - 22 : c - 65 < 26 ? c - 65 : c - 97 < 26 ? c - 97 : 36;
+          if (d >= 36) return label;
+          i += d * w; const t = k <= bias ? 1 : k >= bias + 26 ? 26 : k - bias;
+          if (d < t) break; w *= 36 - t;
+        }
+        bias = adapt(i - oldi, out.length + 1, oldi === 0); n += Math.floor(i / (out.length + 1)); i %= out.length + 1;
+        out.splice(i++, 0, n);
+      }
+      return String.fromCodePoint(...out);
+    } catch (_) { return label; }
+  }
+  function scriptsOf(text) {
+    const set = new Set();
+    for (const ch of text) {
+      if (/[0-9-]/.test(ch)) continue;
+      if (/\p{Script=Latin}/u.test(ch)) set.add('Latin');
+      else if (/\p{Script=Cyrillic}/u.test(ch)) set.add('Cyrillic');
+      else if (/\p{Script=Greek}/u.test(ch)) set.add('Greek');
+      else if (/\p{Script=Devanagari}/u.test(ch)) set.add('Devanagari');
+      else set.add('Other');
+    }
+    return set;
+  }
+
   /**
    * Checks a hostname against protected domains for typosquatting and homoglyph attacks.
    */
@@ -400,19 +441,28 @@
       if (domainMatches(clean, known)) return null;
     }
 
-    const hostCore = stripToCoreLabel(clean);
+    const uni = clean.includes('xn--') ? clean.split('.').map(decodeLabel).join('.') : clean;
+    const hostCore = stripToCoreLabel(uni);
     const hostFolded = foldHomoglyphs(hostCore);
-    const foldedFull = foldHomoglyphs(clean);
+    const foldedFull = foldHomoglyphs(uni);
+    let idn = null; // verdict for an internationalized name; only used if no brand lookalike is found below
 
-    // Punycode internationalized domain check
+    // Punycode internationalized domain check: decode, then judge by script. A label that mixes scripts
+    // (e.g. Latin + Cyrillic) is a classic lookalike; a single-script name (e.g. Devanagari) is usually legitimate.
     if (clean.includes('xn--')) {
-      return {
-        type: 'punycode',
-        target: 'internationalized lookalike',
-        detail: `Domain "${clean}" uses Punycode (xn--), which is often abused to display lookalike letters.`
-      };
+      const shown = clean.split('.').map(decodeLabel).join('.');
+      const kinds = clean.split('.').filter((l) => l.startsWith('xn--')).map((l) => scriptsOf(decodeLabel(l)));
+      if (kinds.some((k) => k.size > 1)) {
+        return { type: 'homoglyph', target: 'a mixed-script lookalike',
+          detail: `Domain "${shown}" mixes alphabets (for example Latin and Cyrillic), a common way to imitate a real site.` };
+      }
+      if (kinds.length && kinds.every((k) => k.size === 1 && !k.has('Latin'))) {
+        idn = { type: 'idn', target: 'internationalized name',
+          detail: `Domain "${shown}" uses a non-English alphabet. This is often legitimate; check the spelling yourself.` };
+      }
+      else idn = { type: 'punycode', target: 'internationalized lookalike',
+        detail: `Domain "${clean}" uses Punycode (xn--), which is often abused to display lookalike letters.` };
     }
-
     // Brand name embedded inside an unrelated domain/subdomain (e.g., nptel-ac-in.free-notes.xyz or github.com.verify.xyz)
     for (const legit of list) {
       const legitNorm = normalizeHost(legit);
@@ -457,7 +507,7 @@
       }
     }
 
-    return null;
+    return idn;
   }
 
   /**
@@ -578,11 +628,11 @@
     const typo = checkTyposquatting(host, protectedDomains);
     if (typo) {
       addReason(reasons, {
-        code: typo.type === 'punycode' ? 'PUNYCODE_DOMAIN' : 'TYPOSQUATTING',
+        code: typo.type === 'punycode' || typo.type === 'idn' ? 'PUNYCODE_DOMAIN' : 'TYPOSQUATTING',
         layer: 'Layer 1 — URL Check',
-        title: typo.type === 'punycode' ? 'Punycode lookalike domain' : `Possible impersonation of ${typo.target}`,
+        title: typo.type === 'idn' ? 'Non-English domain name' : typo.type === 'punycode' ? 'Punycode lookalike domain' : `Possible impersonation of ${typo.target}`,
         detail: typo.detail,
-        points: typo.type === 'homoglyph' || typo.type === 'brand-subdomain' ? 40 : 30
+        points: typo.type === 'idn' ? 10 : typo.type === 'homoglyph' || typo.type === 'brand-subdomain' ? 40 : 30
       });
     }
 
