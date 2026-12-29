@@ -20,7 +20,8 @@
       ul.appendChild(li);
     }
   }
-  document.querySelector('[data-tab="site"]').addEventListener('click', refresh);
+  document.querySelector('[data-tab="shield"]').addEventListener('click', refresh);
+  refresh();
   $('sitePause').addEventListener('change', async () => { await send({ type: 'GS_SET_PAUSED', host, paused: $('sitePause').checked }); $('siteMsg').textContent = 'Reload the page to see the change.'; });
   $('siteMode').addEventListener('change', async () => { await send({ type: 'GS_SET_NOSCRIPT', host, mode: $('siteMode').value }); $('siteMsg').textContent = 'Reload the page to apply.'; });
   $('openSuite').addEventListener('click', () => { chrome.tabs.create({ url: chrome.runtime.getURL('src/suite/suite.html') }); window.close(); });

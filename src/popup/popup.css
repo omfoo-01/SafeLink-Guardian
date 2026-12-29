@@ -561,3 +561,12 @@ body {
 
 /* six tabs must fit on one row */
 .tabs .tab { padding-left: 6px; padding-right: 6px; font-size: 12px; white-space: nowrap; }
+
+/* ---- site card ---- */
+.site-card { padding-bottom: 12px; }
+.site-host { display: block; margin: 0 0 4px; font-size: 15px; word-break: break-all; }
+.site-card .hint { margin: 0 0 8px; }
+.site-select { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; font-size: 13px; }
+.site-select select { max-width: 55%; padding: 6px 8px; border: 1px solid var(--sl-border, #d5dde8); border-radius: 8px; background: var(--sl-surface, #fff); color: inherit; font: inherit; }
+.site-list { list-style: none; padding: 0; margin: 8px 0; max-height: 130px; overflow: auto; font-size: 12px; }
+.btn-block { display: block; width: 100%; margin-top: 8px; }
