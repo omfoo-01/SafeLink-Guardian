@@ -148,6 +148,7 @@
       els.ringArc.style.strokeDashoffset = '182.21';
       els.pageScore.textContent = '0';
       els.pageReasonsWrap.classList.add('hidden');
+      document.getElementById('btnWhy').classList.add('hidden');
       els.domPills.classList.add('hidden');
       els.btnTrustSite.classList.add('hidden');
       return;
@@ -161,12 +162,12 @@
       ? 'Trusted by You'
       : (report.isTrusted && score < 20 ? 'Verified Trusted' : (report.severityLabel || 'Safe'));
     els.pageVerdict.textContent = sev === 'critical'
-      ? 'Critical Risk Detected'
+      ? 'Dangerous page'
       : sev === 'high'
-      ? 'Warning: Risky Page'
+      ? 'Risky page'
       : sev === 'caution'
-      ? 'Caution Advised'
-      : 'Safe to Browse';
+      ? 'Be careful'
+      : 'Looks safe';
     els.pageHost.textContent = report.host || tabUrl || 'Active tab';
 
     if (activeHost && (score >= 20 || report.isAllowlisted)) {
@@ -185,6 +186,7 @@
     const reasons = Array.isArray(report.reasons) ? report.reasons : [];
     if (reasons.length) {
       els.pageReasonsWrap.classList.remove('hidden');
+      document.getElementById('btnWhy').classList.remove('hidden');
       els.pageReasons.innerHTML = reasons.slice(0, 4).map((r) => `
         <li>
           <div>
@@ -196,6 +198,7 @@
       `).join('');
     } else {
       els.pageReasonsWrap.classList.add('hidden');
+      document.getElementById('btnWhy').classList.add('hidden');
     }
 
     const ds = report.domStats || {};
@@ -866,4 +869,9 @@
   readWebRTCPolicy();
 
   loadState();
+})();
+
+(function () {
+  const b = document.getElementById('btnWhy'), w = document.getElementById('pageReasonsWrap');
+  if (b && w) b.addEventListener('click', () => { const open = w.classList.toggle('collapsed') === false; b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Hide' : 'Why?'; });
 })();

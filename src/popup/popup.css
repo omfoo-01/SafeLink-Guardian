@@ -570,3 +570,17 @@ body {
 .site-select select { max-width: 55%; padding: 6px 8px; border: 1px solid var(--sl-border, #d5dde8); border-radius: 8px; background: var(--sl-surface, #fff); color: inherit; font: inherit; }
 .site-list { list-style: none; padding: 0; margin: 8px 0; max-height: 130px; overflow: auto; font-size: 12px; }
 .btn-block { display: block; width: 100%; margin-top: 8px; }
+
+/* ---- polish: 4 tabs with icons, collapsible reasons, trust card ---- */
+.tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tabs .tab { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px; }
+.tab svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.status-meta h2 { font-size: 18px; }
+.why-btn { margin-top: 6px; padding: 2px 10px; border: 1px solid var(--sl-border, #d5dde8); border-radius: 99px; background: transparent; color: var(--sl-navy); font: 600 11.5px inherit; cursor: pointer; }
+.why-btn:hover { border-color: var(--sl-teal); }
+.reasons-wrap.collapsed { display: none; }
+.sees-list { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12.5px; }
+.sees-list li { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--sl-border, #e5eaf1); }
+.sees-list li:last-child { border: 0; }
+.sees-list b { flex: none; width: 92px; color: var(--sl-navy); }
+.sees-list span { color: var(--sl-muted); }
