@@ -20,15 +20,24 @@
   </header>
 
   <nav class="tabs" role="tablist" aria-label="SafeLink sections">
-    <button class="tab active" role="tab" aria-selected="true" data-tab="shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/></svg><span>Protect</span></button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="check"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg><span>Check</span></button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span>Privacy</span></button>
+    <button class="tab active" role="tab" aria-selected="true" data-tab="shield"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/></svg><span data-i18n="tab.protect">Protect</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="check"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg><span data-i18n="tab.check">Check</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span data-i18n="tab.settings">Settings</span></button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg><span data-i18n="tab.privacy">Privacy</span></button>
   </nav>
 
   <main class="content">
     <!-- TAB 1: SHIELD (Overview + One-Tap Toggles) -->
     <section class="panel active" id="tab-shield" role="tabpanel">
+      <div class="welcome-card hidden" id="welcomeCard" role="region" aria-label="Welcome">
+        <h3 data-i18n="welcome">Welcome to SafeLink</h3>
+        <ol>
+          <li data-i18n="w1">Every page is checked on your device.</li>
+          <li data-i18n="w2">You get a warning when something looks risky, and "Why?" shows the reason.</li>
+          <li data-i18n="w3">Your history and personal data are never sent anywhere.</li>
+        </ol>
+        <button class="btn btn-primary" id="btnWelcome" type="button" data-i18n="gotit">Got it</button>
+      </div>
       <div class="status-card sev-safe" id="statusCard">
         <div class="score-ring">
           <svg width="70" height="70" viewBox="0 0 70 70" aria-hidden="true">
@@ -44,29 +53,29 @@
           <span class="badge badge-safe" id="pageSeverityBadge">Protected</span>
           <h2 id="pageVerdict">Safe to Browse</h2>
           <p id="pageHost">Current tab looks clean</p>
-          <button id="btnWhy" class="why-btn hidden" type="button" aria-expanded="false">Why?</button>
+          <button id="btnWhy" class="why-btn hidden" type="button" aria-expanded="false" data-i18n="why">Why?</button>
         </div>
       </div>
 
       <div class="toggles-card site-card">
-        <h3 class="section-label" id="siteHostLabel">This site</h3>
+        <h3 class="section-label" id="siteHostLabel" data-i18n="site">This site</h3>
         <strong id="siteHost" class="site-host">This site</strong>
         <div id="siteStats" class="hint">Open a normal web page to see its controls.</div>
         <div id="siteControls" hidden>
           <label class="toggle-row">
             <div>
-              <strong>Pause protection here</strong>
-              <span>Turns blocking off on this site only</span>
+              <strong data-i18n="pause">Pause protection here</strong>
+              <span data-i18n="pausehint">Turns blocking off on this site only</span>
             </div>
             <input type="checkbox" id="sitePause" />
             <span class="switch"></span>
           </label>
-          <label class="site-select"><span>Scripts on this site</span>
+          <label class="site-select"><span data-i18n="scripts">Scripts on this site</span>
             <select id="siteMode"><option value="default">Normal</option><option value="trusted">Trusted</option><option value="untrusted">Untrusted (no scripts)</option></select></label>
           <p class="hint" id="siteMsg"></p>
           <ul id="siteList" class="site-list"></ul>
         </div>
-        <button id="openSuite" class="btn btn-primary btn-block" type="button">Open Control Center</button>
+        <button id="openSuite" class="btn btn-primary btn-block" type="button" data-i18n="open">Open Control Center</button>
       </div>
 
       <div id="pageReasonsWrap" class="reasons-wrap hidden collapsed">
@@ -77,7 +86,7 @@
       <div class="dom-pills hidden" id="domPills"></div>
 
       <div class="toggles-card">
-        <h3 class="section-label">Core protection</h3>
+        <h3 class="section-label" data-i18n="core">Core protection</h3>
         <label class="toggle-row">
           <div>
             <strong>URL &amp; DOM Check</strong>
@@ -190,7 +199,7 @@
     <!-- TAB 5: PRIVACY (Public IP, WebRTC, Reputation) -->
     <section class="panel" id="tab-privacy" role="tabpanel">
       <div class="toggles-card sees-card">
-        <h3 class="section-label">What this extension sees</h3>
+        <h3 class="section-label" data-i18n="sees">What this extension sees</h3>
         <ul class="sees-list">
           <li><b>Reads</b><span>the address of pages you open, on your device only, to check them.</span></li>
           <li><b>Stores</b><span>only your settings. Download warnings and tracker logs vanish when the browser closes.</span></li>
@@ -233,9 +242,13 @@
 
     <!-- TAB 4: MORE (Warnings, Offline List Import, Opt-in Deep Scan) -->
     <section class="panel" id="tab-more" role="tabpanel">
+      <div class="card-block lang-row">
+        <label for="langSelect" data-i18n="lang">Language</label>
+        <select id="langSelect" data-lang-select><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select>
+      </div>
       <div class="card-block">
         <div class="block-head">
-          <h3 class="section-label">Flagged downloads</h3>
+          <h3 class="section-label" data-i18n="flagged">Flagged downloads</h3>
           <button class="link-btn" id="btnClearHistory">Clear</button>
         </div>
         <div id="warningsList" class="warnings-list">
@@ -244,7 +257,7 @@
       </div>
 
       <div class="card-block">
-        <h3 class="section-label">Known-bad site list</h3>
+        <h3 class="section-label" data-i18n="bad">Known-bad site list</h3>
         <p class="small-note" id="threatMeta">Bundled offline list loaded (₹0 server cost).</p>
         <label class="toggle-row compact">
           <div>
@@ -314,6 +327,7 @@
   <p class="hint" style="margin:6px 12px 10px;font-size:11px;opacity:.75;">Results come from programmed rules, so they are guesses and can be wrong. Not a guarantee of safety.</p>
 
   <script src="../core/analyzer.js"></script>
+  <script src="../shared/i18n.js"></script>
   <script src="popup.js"></script>
   <script src="site-panel.js"></script>
 </body>

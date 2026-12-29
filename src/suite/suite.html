@@ -10,29 +10,31 @@
 <body>
   <aside class="side">
     <div class="brand"><img src="../../icons/icon-48.png" width="32" height="32" alt="" /><div><strong>SafeLink</strong><span>Control Center</span></div></div>
+    <input type="search" id="navSearch" class="nav-search" data-i18n-ph="search" placeholder="Search settings" aria-label="Search settings" />
     <nav id="nav" aria-label="Control Center sections">
-      <span class="grp">Overview</span>
-      <button data-p="site" class="on">This site</button>
-      <span class="grp">Check something</span>
-      <button data-p="scam">Scam check</button>
-      <button data-p="insp">Link, QR &amp; file</button>
-      <button data-p="after">After a scam</button>
-      <span class="grp">Protection</span>
-      <button data-p="guard">Page warnings</button>
-      <button data-p="lists">Ad &amp; tracker lists</button>
-      <button data-p="noscript">Script control</button>
-      <button data-p="firewall">Block rules</button>
-      <button data-p="badger">Trackers found</button>
-      <span class="grp">Privacy &amp; safety</span>
-      <button data-p="privacy">Privacy</button>
-      <button data-p="pw">Passwords</button>
-      <button data-p="lab">Shared computer</button>
-      <button data-p="scan">Browser scan</button>
-      <span class="grp">Advanced</span>
-      <button data-p="logger">Network log</button>
-      <button data-p="hackbar">Toolkit</button>
-      <button data-p="about">About &amp; limits</button>
+      <span class="grp" data-i18n="n.overview">Overview</span>
+      <button data-p="site" class="on" data-i18n="n.site">This site</button>
+      <span class="grp" data-i18n="n.check">Check something</span>
+      <button data-p="scam"None data-i18n="n.scam">Scam check</button>
+      <button data-p="insp"None data-i18n="n.insp">Link, QR &amp; file</button>
+      <button data-p="after"None data-i18n="n.after">After a scam</button>
+      <span class="grp" data-i18n="n.protect">Protection</span>
+      <button data-p="guard"None data-i18n="n.guard">Page warnings</button>
+      <button data-p="lists"None data-i18n="n.lists">Ad &amp; tracker lists</button>
+      <button data-p="noscript"None data-i18n="n.noscript">Script control</button>
+      <button data-p="firewall"None data-i18n="n.firewall">Block rules</button>
+      <button data-p="badger"None data-i18n="n.badger">Trackers found</button>
+      <span class="grp" data-i18n="n.priv">Privacy &amp; safety</span>
+      <button data-p="privacy"None data-i18n="n.privacy">Privacy</button>
+      <button data-p="pw"None data-i18n="n.pw">Passwords</button>
+      <button data-p="lab"None data-i18n="n.lab">Shared computer</button>
+      <button data-p="scan"None data-i18n="n.scan">Browser scan</button>
+      <span class="grp" data-i18n="n.adv">Advanced</span>
+      <button data-p="logger"None data-i18n="n.logger">Network log</button>
+      <button data-p="hackbar"None data-i18n="n.hackbar">Toolkit</button>
+      <button data-p="about"None data-i18n="n.about">About &amp; limits</button>
     </nav>
+    <label class="side-lang"><span data-i18n="lang">Language</span> <select data-lang-select><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
   </aside>
   <main>
     <div id="toast" role="status" aria-live="polite"></div>
@@ -250,6 +252,7 @@
   <script src="../core/analyzer.js"></script>
   <script src="../core/inspect.js"></script>
   <script src="../vendor/jsQR.js"></script>
+  <script src="../shared/i18n.js"></script>
   <script src="suite.js"></script>
 </body>
 </html>

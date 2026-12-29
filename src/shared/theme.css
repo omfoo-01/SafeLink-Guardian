@@ -129,3 +129,24 @@ body {
 }
 
 .hidden { display: none !important; }
+
+/* ---- dark mode (follows the system) and accessibility ---- */
+:root { --sl-subtle: #526072; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sl-navy: #8ec5ff; --sl-navy-dark: #bcdcff; --sl-teal: #38bdf8; --sl-teal-soft: #0c2a3d;
+    --sl-safe: #34d399; --sl-safe-soft: #0b2a20; --sl-caution: #fbbf24; --sl-caution-soft: #2d2208;
+    --sl-high: #f87171; --sl-high-soft: #331616; --sl-critical: #fca5a5; --sl-critical-soft: #3b1515;
+    --sl-bg: #0b1220; --sl-surface: #111a2e; --sl-border: #243049; --sl-text: #e5edf9;
+    --sl-muted: #a7b6cf; --sl-subtle: #93a4c0; --sl-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  }
+  .btn-primary { color: #04121f; }
+}
+:focus-visible { outline: 2px solid var(--sl-teal); outline-offset: 2px; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+@media (prefers-color-scheme: dark) {
+  .header { background: linear-gradient(125deg, #0b2d5c, #0e7490) !important; }
+  .btn-soft { background: #1a2742; color: var(--sl-navy); }
+  .btn-teal { color: #04121f; }
+}
