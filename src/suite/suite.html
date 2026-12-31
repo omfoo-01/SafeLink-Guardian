@@ -175,25 +175,55 @@
 
     <section id="p-online" class="panel">
       <h2>Online mode</h2>
-      <p class="lead">Offline is the default: everything runs on your device with the data bundled in the extension. Switch Online mode on to keep that data fresh automatically. Switch it off at any time and the downloaded data is deleted.</p>
+      <p class="lead">Offline is the default: everything runs on your device with the data bundled in the extension. Online mode adds live updates, online checks and a VPN/proxy connector. Switch it off at any time; downloaded data is deleted and nothing else changes.</p>
       <div id="onlineToggles" class="toggles"></div>
       <div class="box" id="onlineBox">
         <strong id="onlineState">Offline</strong>
         <p class="hint" id="onlineInfo"></p>
-        <div class="row"><button id="btnUpdateNow" class="primary" type="button">Update now</button></div>
-        <p class="hint">What it contacts: GitHub (public malware and phishing lists). Nothing about you or your browsing is sent; GitHub sees your IP address like any website. It updates when your browser starts, when you come back online, and every 6 hours.</p>
+        <div class="row"><button id="btnUpdateNow" class="primary" type="button">Update now</button><button id="btnReadNotice" type="button">What is shared?</button></div>
+        <p class="hint">Updates when your browser starts, when you come back online, and every 6 hours.</p>
       </div>
-      <h3>Online site check</h3>
-      <p class="hint">Asks Cloudflare's malware-blocking DNS whether it blocks a site. Only the site name you type is sent, and only when you press Check.</p>
-      <div class="row"><input id="onlineHost" type="text" placeholder="example.com" aria-label="Site name" autocomplete="off" /><button id="btnOnlineCheck" type="button">Check</button></div>
-      <p id="onlineResult" class="hint" role="status"></p>
-      <h3>VPN and network</h3>
-      <p class="hint">An extension cannot be a real VPN: a VPN needs servers, and running them would mean handling your traffic. SafeLink does not do that. It helps in three honest ways instead:</p>
+
+      <h3>Check a site or link online</h3>
+      <p class="hint">Follows short links, asks Cloudflare's malware-blocking DNS, looks up how old the domain is, and adds SafeLink's own checks. Starts only when you press Check.</p>
+      <div class="row"><input id="onlineHost" type="text" placeholder="https://bit.ly/... or example.com" aria-label="Link or site name" autocomplete="off" /><button id="btnOnlineCheck" class="primary" type="button">Check</button></div>
+      <ul id="onlineList" class="checklist" role="status"></ul>
+
+      <h3>VPN / proxy connector</h3>
+      <div id="vpnBox">
+        <p class="hint">SafeLink does not run VPN servers. This connects your browser to a VPN or proxy server <b>you</b> provide (many VPN providers publish HTTPS proxy addresses in the account page, or you can run your own). While connected, all browser traffic goes through it, and if the server stops answering, pages stop loading instead of leaking (kill switch). The server's owner can see which sites you visit.</p>
+        <div class="row">
+          <label>Type <select id="vpnScheme"><option value="https">HTTPS proxy</option><option value="http">HTTP proxy</option><option value="socks5">SOCKS5 (no login)</option></select></label>
+          <input id="vpnHost" type="text" placeholder="proxy.example.com" aria-label="Server name" autocomplete="off" />
+          <input id="vpnPort" type="number" min="1" max="65535" placeholder="Port" aria-label="Port" />
+        </div>
+        <p class="hint">If your server needs a username and password, the browser asks for them in its own sign-in box; SafeLink never sees or stores them. Chrome cannot do SOCKS5 with a login, so use an HTTPS proxy for that.</p>
+        <div class="row"><button id="btnVpnConnect" class="primary" type="button">Connect</button><button id="btnVpnDisconnect" type="button">Disconnect</button></div>
+        <p id="vpnState" class="hint" role="status"></p>
+      </div>
+      <p id="vpnUnsupported" class="hint" hidden>The VPN/proxy connector works in Chrome, Edge and Brave on a computer. It is not available in this browser.</p>
+
+      <h3>Network helpers</h3>
       <div id="vpnToggles" class="toggles"></div>
       <div class="row"><button id="btnMyIp" type="button">Show my public IP</button><button id="btnSecureDns" type="button">Open secure DNS setting</button></div>
       <p id="vpnInfo" class="hint" role="status"></p>
-      <p class="hint">For a real VPN, use a reputable provider's own app, for example <a href="https://protonvpn.com" target="_blank" rel="noopener noreferrer">Proton VPN</a> (has a free plan) or <a href="https://one.one.one.one" target="_blank" rel="noopener noreferrer">Cloudflare WARP</a>. These are third-party services, not part of SafeLink; read their privacy terms first. Avoid unknown "free VPN" extensions.</p>
     </section>
+
+    <dialog id="consentDlg" aria-labelledby="consentTitle">
+      <h3 id="consentTitle">Turn on Online mode?</h3>
+      <p>Online mode contacts the services below. Here is exactly what each one can see:</p>
+      <table class="consent-tbl">
+        <tr><th>Service</th><th>When</th><th>What it can see</th></tr>
+        <tr><td>GitHub (public threat lists)</td><td>At startup, when you reconnect, every 6 hours</td><td>Your IP address and that you downloaded the lists</td></tr>
+        <tr><td>Cloudflare DNS</td><td>Only when you press Check</td><td>The site name you typed, and your IP address</td></tr>
+        <tr><td>Domain registry lookup (rdap.org and registries)</td><td>Only when you press Check</td><td>The domain name, and your IP address</td></tr>
+        <tr><td>A short link's own server</td><td>Only when you check a short link</td><td>Your IP address and that the link was opened (no cookies sent)</td></tr>
+        <tr><td>Your VPN/proxy server</td><td>Only if you connect one</td><td>Every site you visit while connected. Choose one you trust</td></tr>
+      </table>
+      <p><b>Never sent:</b> your browsing history, page contents, passwords, cookies or personal details. SafeLink has no account and no server of its own.</p>
+      <p class="hint">You can switch back to offline at any time. Downloaded data is then deleted.</p>
+      <div class="row"><button id="consentNo" type="button">Not now</button><button id="consentYes" class="primary" type="button">I understand, turn on</button></div>
+    </dialog>
 
     <section id="p-privacy" class="panel">
       <h2>Privacy signals</h2>

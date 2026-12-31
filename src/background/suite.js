@@ -424,6 +424,7 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
       case 'GS_SET': {
         const kind = SETTABLE[message.path];
         if (!kind || typeof message.value !== kind) return { ok: false, error: 'Invalid setting.' };
+        if (message.path === 'privacy.refreshLists' && message.value && !(await hasConsent())) return { ok: false, error: 'Please read and accept the Online mode notice first.' };
         setPath(message.path, message.value);
         scheduleSave(); scheduleSync();
         if (message.path === 'privacy.webrtcShield') {
@@ -439,6 +440,11 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
         }
         return { ok: true };
       }
+      case 'GS_ONLINE_CONSENT': { if (message.accept === true) { await chrome.storage.local.set({ onlineConsent: CONSENT_VERSION }); return { ok: true }; } return { ok: false }; }
+      case 'GS_ONLINE_ANALYZE': return onlineAnalyze(message.input);
+      case 'GS_VPN_STATUS': return vpnStatus();
+      case 'GS_VPN_CONNECT': return vpnConnect(message);
+      case 'GS_VPN_DISCONNECT': return vpnDisconnect();
       case 'GS_ONLINE_STATUS': return refreshStatus();
       case 'GS_ONLINE_UPDATE': { const r = await refreshThreats(true); return Object.assign({ ok: true }, r); }
       case 'GS_ONLINE_CHECK': return onlineCheck(message.host);
@@ -585,6 +591,89 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
       if (answers.length && answers.every((a) => a === '0.0.0.0' || a === '::')) return { ok: true, verdict: 'blocked', text: "Cloudflare's malware filter blocks this site. Treat it as dangerous." };
       return { ok: true, verdict: 'clear', text: "Cloudflare's malware filter does not list this site. That does not prove it is safe." };
     } catch (e) { return { ok: false, error: 'Could not reach the lookup service. Check your connection.' }; }
+  }
+
+  // ---------- online mode: consent, link follow-up, domain age, proxy/VPN connector ----------
+  const CONSENT_VERSION = 2;
+  async function hasConsent() { return (await chrome.storage.local.get('onlineConsent')).onlineConsent === CONSENT_VERSION; }
+  const SHORTENERS = ['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'is.gd', 'ow.ly', 'buff.ly', 'rebrand.ly', 'cutt.ly', 'shorturl.at', 'rb.gy', 'tiny.cc', 't.ly', 'lnkd.in', 'bl.ink', 'v.gd'];
+  const isPrivateHost = (h) => h === 'localhost' || /\.(local|internal|lan)$/.test(h) || /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h.includes(':') || /^\[/.test(h);
+  function registrable(host) {
+    const p = host.split('.');
+    if (p.length <= 2) return host;
+    const sld = ['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'nic'];
+    return p[p.length - 1].length === 2 && sld.includes(p[p.length - 2]) ? p.slice(-3).join('.') : p.slice(-2).join('.');
+  }
+  async function timed(url, init, ms) {
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), ms || 8000);
+    try { return await fetch(url, Object.assign({ credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctl.signal }, init || {})); } finally { clearTimeout(timer); }
+  }
+  // One user-started lookup that combines: follow a short link (HEAD only), Cloudflare malware DNS, domain age (RDAP).
+  async function onlineAnalyze(input) {
+    await ready();
+    if (!state.privacy.refreshLists) return { ok: false, error: 'Turn on Online mode first.' };
+    let raw = String(input || '').trim(); if (!raw || raw.length > 2000) return { ok: false, error: 'Enter a link or a site name.' };
+    let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : 'https://' + raw); } catch (_) { return { ok: false, error: 'That does not look like a link.' }; }
+    if (!/^https?:$/.test(u.protocol)) return { ok: false, error: 'Only http and https links can be checked.' };
+    const out = { ok: true, steps: [], finalUrl: u.href };
+    const hostOf = (x) => x.hostname.replace(/\.$/, '').toLowerCase();
+    if (SHORTENERS.includes(hostOf(u)) || SHORTENERS.some((x) => hostOf(u).endsWith('.' + x))) {
+      if (isPrivateHost(hostOf(u))) return { ok: false, error: 'That address is not allowed.' };
+      try {
+        const r = await timed(u.href, { method: 'HEAD', redirect: 'follow' }, 8000);
+        if (r.url && r.url !== u.href) { out.finalUrl = r.url; out.steps.push({ level: 'info', text: 'Short link leads to: ' + r.url }); u = new URL(r.url); }
+        else out.steps.push({ level: 'info', text: 'The short link did not redirect, or the service blocked the lookup.' });
+      } catch (_) { out.steps.push({ level: 'info', text: 'Could not follow the short link (timed out or blocked).' }); }
+    }
+    const host = hostOf(u);
+    if (!HOST_RE.test(host)) { out.steps.push({ level: 'info', text: 'Address uses an IP or unusual host; online checks skipped. Be careful with links that show a number instead of a name.' }); return out; }
+    const dns = await onlineCheck(host);
+    out.steps.push(dns.ok ? { level: dns.verdict === 'blocked' ? 'bad' : 'ok', text: dns.text } : { level: 'info', text: 'Malware DNS check unavailable: ' + dns.error });
+    try {
+      const r = await timed('https://rdap.org/domain/' + encodeURIComponent(registrable(host)), { headers: { accept: 'application/rdap+json, application/json' } }, 9000);
+      if (r.ok) {
+        const j = await r.json(); const ev = (j.events || []).find((e) => e.eventAction === 'registration');
+        if (ev && ev.eventDate) {
+          const days = Math.floor((Date.now() - new Date(ev.eventDate).getTime()) / 86400000);
+          out.ageDays = days;
+          const text = days < 30 ? 'Registered only ' + days + ' days ago. Brand-new sites are common in scams (not proof).' : days < 180 ? 'Registered about ' + Math.round(days / 30) + ' months ago. Fairly new.' : 'Registered ' + (days >= 730 ? Math.floor(days / 365) + ' years' : Math.round(days / 30) + ' months') + ' ago. Established domain.';
+          out.steps.push({ level: days < 30 ? 'bad' : days < 180 ? 'warn' : 'ok', text });
+        } else out.steps.push({ level: 'info', text: 'No registration date was published for this domain.' });
+      } else out.steps.push({ level: 'info', text: 'Domain age is not available for this domain.' });
+    } catch (_) { out.steps.push({ level: 'info', text: 'Domain age lookup unavailable right now.' }); }
+    return out;
+  }
+  // Proxy connector ("bring your own VPN/proxy"): routes this browser through a server the user supplies. SafeLink provides no servers.
+  const IPV4_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
+  const pacFor = (scheme, host, port) => {
+    const hop = (scheme === 'socks5' ? 'SOCKS5 ' : scheme === 'https' ? 'HTTPS ' : 'PROXY ') + host + ':' + port;
+    return 'function FindProxyForURL(url, host) {\n' +
+      "  if (isPlainHostName(host) || host === 'localhost' || shExpMatch(host, '*.local') || shExpMatch(host, '127.*') || shExpMatch(host, '10.*') || shExpMatch(host, '192.168.*')) return 'DIRECT';\n" +
+      "  return '" + hop + "';\n}"; // no DIRECT fallback on purpose: if the proxy is down, traffic stops instead of leaking
+  };
+  async function vpnStatus() {
+    await ready();
+    if (typeof browser !== 'undefined' && browser.runtime && browser.runtime.getBrowserInfo) return { ok: true, supported: false };
+    if (!(chrome.proxy && chrome.proxy.settings)) return { ok: true, supported: false };
+    const cfg = (await chrome.storage.local.get('vpnConfig')).vpnConfig || null;
+    let connected = false;
+    try { const g = await chrome.proxy.settings.get({ incognito: false }); connected = g.levelOfControl === 'controlled_by_this_extension' && g.value && g.value.mode === 'pac_script'; } catch (_) { /* no permission yet */ }
+    return { ok: true, supported: true, connected, config: cfg };
+  }
+  async function vpnConnect(m) {
+    await ready();
+    if (!state.privacy.refreshLists || !(await hasConsent())) return { ok: false, error: 'Turn on Online mode first.' };
+    const scheme = ['https', 'http', 'socks5'].includes(m.scheme) ? m.scheme : null;
+    const host = String(m.host || '').trim().toLowerCase(), port = Number(m.port);
+    if (!scheme || !(HOST_RE.test(host) || (IPV4_RE.test(host) && host.split('.').every((n) => Number(n) <= 255))) || !Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, error: 'Check the server name and port.' };
+    try {
+      await chrome.proxy.settings.set({ value: { mode: 'pac_script', pacScript: { data: pacFor(scheme, host, port) } }, scope: 'regular' });
+      await chrome.storage.local.set({ vpnConfig: { scheme, host, port } });
+      return { ok: true };
+    } catch (e) { return { ok: false, error: 'The browser refused the proxy setting. Another extension may control it.' }; }
+  }
+  async function vpnDisconnect() {
+    try { await chrome.proxy.settings.clear({ scope: 'regular' }); return { ok: true }; } catch (e) { return { ok: false, error: 'Could not turn the proxy off.' }; }
   }
   function armRefresh(on) {
     if (!chrome.alarms) return;

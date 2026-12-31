@@ -59,3 +59,15 @@ button.primary:hover { filter:brightness(1.07); }
 .nav-search { width: 100%; margin: 0 0 6px; padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); color: var(--tx); font: inherit; }
 .side-lang { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 4px 0; padding-top: 12px; border-top: 1px solid var(--bd); font-size: 12.5px; color: var(--mu); }
 .side-lang select { background: var(--sf); color: var(--tx); border: 1px solid var(--bd); border-radius: 8px; padding: 5px 6px; font: inherit; }
+
+.checklist { list-style: none; margin: 10px 0; padding: 0; }
+.checklist li { padding: 8px 10px 8px 34px; margin-bottom: 6px; border: 1px solid var(--bd); border-radius: 8px; background: var(--sf); position: relative; font-size: 13.5px; }
+.checklist li::before { content: 'i'; position: absolute; left: 10px; top: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--mu); color: var(--sf); font: 700 11px/16px sans-serif; text-align: center; }
+.checklist li.ok::before { content: '\2713'; background: #059669; } .checklist li.warn::before { content: '!'; background: #d97706; } .checklist li.bad::before { content: '!'; background: #dc2626; }
+.checklist li.bad { border-color: #dc2626; }
+#consentDlg { max-width: 640px; width: calc(100% - 32px); border: 1px solid var(--bd); border-radius: 12px; background: var(--sf); color: var(--tx); padding: 20px; }
+#consentDlg::backdrop { background: rgba(15, 23, 42, .55); }
+.consent-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 8px 0; display: block; overflow-x: auto; }
+.consent-tbl th, .consent-tbl td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bd); vertical-align: top; }
+#p-online input[type=text], #p-online input[type=number] { padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); color: var(--tx); font: inherit; min-width: 0; }
+#vpnPort, #p-online #vpnPort { width: 90px; }

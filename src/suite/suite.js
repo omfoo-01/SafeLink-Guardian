@@ -33,9 +33,10 @@
   function go(p) { const b = document.querySelector('#nav button[data-p="' + p + '"]'); if (b) b.click(); }
 
   // ---------- toggles ----------
-  function toggleRow(path, title, sub, value) {
+  function toggleRow(path, title, sub, value, gate) {
     const cb = el('input', { type: 'checkbox' }); cb.checked = !!value;
-    cb.addEventListener('change', async () => { const r = await send({ type: 'GS_SET', path, value: cb.checked }); if (!fail(r)) toast('Saved'); else cb.checked = !cb.checked; });
+    cb.addEventListener('change', async () => {
+      if (cb.checked && gate && !(await gate())) { cb.checked = false; return; } const r = await send({ type: 'GS_SET', path, value: cb.checked }); if (!fail(r)) toast('Saved'); else cb.checked = !cb.checked; });
     return el('label', {}, cb, el('span', {}, title, sub ? el('small', {}, sub) : null));
   }
   function renderToggles() {
@@ -53,7 +54,7 @@
       toggleRow('guard.cryptominer', 'Cryptominer scripts', 'Warns when a page loads mining code', s.guard.cryptominer),
       toggleRow('guard.notificationGuard', 'Notification prompt guard', 'Blocks notification permission prompts the page raises without you clicking', s.guard.notificationGuard));
     clear($('onlineToggles')).append(
-      toggleRow('privacy.refreshLists', 'Online mode', 'Auto-updates the threat data from public feeds and enables the online site check. Off = fully offline.', s.privacy.refreshLists));
+      toggleRow('privacy.refreshLists', 'Online mode', 'Live updates, online checks and the VPN/proxy connector. Off = fully offline (the default).', s.privacy.refreshLists, askConsent));
     clear($('vpnToggles')).append(
       toggleRow('privacy.webrtcShield', 'Stop WebRTC from revealing your real IP', 'Pages can use WebRTC to learn your real IP address even behind a VPN. This limits it to your public connection.', s.privacy.webrtcShield));
     clear($('privToggles')).append(
@@ -473,7 +474,7 @@
   async function status() {
     const r = await chrome.runtime.sendMessage({ type: 'GS_ONLINE_STATUS' }).catch(() => null); if (!r || !r.ok) return;
     $('onlineState').textContent = r.online ? 'Online mode is ON' : 'Offline (default)';
-    $('btnUpdateNow').disabled = !r.online; $('btnOnlineCheck').disabled = !r.online;
+    ['btnUpdateNow', 'btnOnlineCheck', 'btnVpnConnect'].forEach((k) => { $(k).disabled = !r.online; });
     $('onlineInfo').textContent = r.online ? ('Last updated: ' + when(r.updated) + '. ' + r.count.toLocaleString() + ' extra threat sites loaded' + (r.counts && r.counts.phishing ? ' (' + r.counts.phishing + ' fresh phishing)' : '') + '.') : 'Using only the data bundled with the extension.';
   }
   document.addEventListener('click', (e) => {
@@ -486,9 +487,17 @@
     await status(); if (r && r.error) $('onlineInfo').textContent += ' ' + r.error;
   });
   async function check() {
-    const out = $('onlineResult'); out.textContent = 'Checking...';
-    const r = await chrome.runtime.sendMessage({ type: 'GS_ONLINE_CHECK', host: $('onlineHost').value }).catch(() => null);
-    out.textContent = !r ? 'No answer.' : r.ok ? r.text : r.error;
+    const list = $('onlineList'); list.textContent = ''; const add = (lvl, txt) => { const li = document.createElement('li'); li.className = lvl; li.textContent = txt; list.append(li); };
+    add('info', 'Checking...');
+    const r = await chrome.runtime.sendMessage({ type: 'GS_ONLINE_ANALYZE', input: $('onlineHost').value }).catch(() => null);
+    list.textContent = '';
+    if (!r) return add('info', 'No answer.'); if (!r.ok) return add('warn', r.error);
+    r.steps.forEach((x) => add(x.level, x.text));
+    try {
+      const a = window.SafeLinkAnalyzer && SafeLinkAnalyzer.analyzeUrl(r.finalUrl, {});
+      if (a) add(a.score >= 50 ? 'bad' : a.score >= 25 ? 'warn' : 'ok', 'SafeLink checks: risk ' + a.score + '/100' + (a.reasons && a.reasons.length ? ' - ' + a.reasons.slice(0, 3).map((x) => x.title).join('; ') : ' - nothing suspicious in the address itself.'));
+    } catch (_) { /* local check optional */ }
+    add('info', 'These are guesses from public data and programmed rules. They can be wrong.');
   }
   $('btnOnlineCheck').addEventListener('click', check);
   $('onlineHost').addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
@@ -501,4 +510,36 @@
     } catch (_) { out.textContent = 'Could not look up your IP. Check your connection.'; }
   });
   $('btnSecureDns').addEventListener('click', () => { chrome.tabs.create({ url: 'chrome://settings/security' }).catch(() => { $('vpnInfo').textContent = 'Open your browser settings > Privacy and security > Security > "Use secure DNS".'; }); });
+})();
+
+function askConsent() {
+  return new Promise((resolve) => {
+    const d = document.getElementById('consentDlg'); if (!d || !d.showModal) return resolve(true);
+    const done = (ok) => { d.close(); resolve(ok); };
+    document.getElementById('consentYes').onclick = async () => { const r = await chrome.runtime.sendMessage({ type: 'GS_ONLINE_CONSENT', accept: true }).catch(() => null); done(!!(r && r.ok)); };
+    document.getElementById('consentNo').onclick = () => done(false);
+    d.addEventListener('cancel', () => resolve(false), { once: true });
+    d.showModal();
+  });
+}
+(function () {
+  const $ = (id) => document.getElementById(id);
+  $('btnReadNotice').addEventListener('click', () => { $('consentYes').textContent = 'Close'; const d = $('consentDlg'); $('consentYes').onclick = () => { d.close(); $('consentYes').textContent = 'I understand, turn on'; }; $('consentNo').onclick = () => d.close(); d.showModal(); });
+  async function vpn() {
+    const r = await chrome.runtime.sendMessage({ type: 'GS_VPN_STATUS' }).catch(() => null);
+    if (!r || !r.supported) { $('vpnBox').hidden = true; $('vpnUnsupported').hidden = false; return; }
+    if (r.config) { $('vpnScheme').value = r.config.scheme; $('vpnHost').value = r.config.host; $('vpnPort').value = r.config.port; }
+    $('vpnState').textContent = r.connected ? 'Connected through ' + (r.config ? r.config.host + ':' + r.config.port : 'your server') + '. All browser traffic uses it. Tip: also turn on the WebRTC shield below.' : 'Not connected. Your browser connects directly.';
+    $('btnVpnDisconnect').disabled = !r.connected;
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('#nav button[data-p="online"]')) vpn(); });
+  $('btnVpnConnect').addEventListener('click', async () => {
+    const out = $('vpnState');
+    let granted = false; try { granted = await chrome.permissions.request({ permissions: ['proxy'] }); } catch (_) { /* unsupported */ }
+    if (!granted) { out.textContent = 'The browser needs your permission to route traffic through a proxy. Nothing changed.'; return; }
+    const r = await chrome.runtime.sendMessage({ type: 'GS_VPN_CONNECT', scheme: $('vpnScheme').value, host: $('vpnHost').value, port: $('vpnPort').value }).catch(() => null);
+    if (!r || !r.ok) { out.textContent = (r && r.error) || 'Could not connect.'; return; }
+    await vpn();
+  });
+  $('btnVpnDisconnect').addEventListener('click', async () => { await chrome.runtime.sendMessage({ type: 'GS_VPN_DISCONNECT' }).catch(() => null); await vpn(); });
 })();
