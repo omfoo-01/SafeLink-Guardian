@@ -52,13 +52,16 @@
       toggleRow('guard.bitb', 'Fake pop-up windows', 'In-page imitations of a sign-in window (browser-in-the-browser)', s.guard.bitb),
       toggleRow('guard.cryptominer', 'Cryptominer scripts', 'Warns when a page loads mining code', s.guard.cryptominer),
       toggleRow('guard.notificationGuard', 'Notification prompt guard', 'Blocks notification permission prompts the page raises without you clicking', s.guard.notificationGuard));
+    clear($('onlineToggles')).append(
+      toggleRow('privacy.refreshLists', 'Online mode', 'Auto-updates the threat data from public feeds and enables the online site check. Off = fully offline.', s.privacy.refreshLists));
+    clear($('vpnToggles')).append(
+      toggleRow('privacy.webrtcShield', 'Stop WebRTC from revealing your real IP', 'Pages can use WebRTC to learn your real IP address even behind a VPN. This limits it to your public connection.', s.privacy.webrtcShield));
     clear($('privToggles')).append(
       toggleRow('privacy.gpc', 'Send Global Privacy Control', 'Tells sites you opt out of sale/sharing of your data (Sec-GPC and navigator.globalPrivacyControl)', s.privacy.gpc),
       toggleRow('privacy.dnt', 'Send Do Not Track', 'Legacy signal, mostly ignored by sites', s.privacy.dnt),
       toggleRow('privacy.trimReferrer', 'Hide the referring page from other sites', 'Removes the Referer header on cross-site requests. A few sites may break.', s.privacy.trimReferrer),
       toggleRow('privacy.linkCleaner', 'Unwrap tracking redirects in links', 'Links like google.com/url?q=… go straight to the destination', s.privacy.linkCleaner),
       toggleRow('privacy.fpShield', 'Fingerprint shield', 'Adds invisible noise to canvas and offline-audio read-backs so trackers cannot recognise you. Turn off for a site that misbehaves (photo editors, some captchas).', s.privacy.fpShield),
-      toggleRow('privacy.refreshLists', 'Daily malware-list refresh (online, off by default)', 'Once a day downloads a public list of malware hostnames (URLhaus) from GitHub so protection stays current. Nothing about you is sent, but GitHub sees your IP like any website would. The list is public data and is deleted if you turn this off.', s.privacy.refreshLists),
       toggleRow('privacy.canvasDetect', 'Count canvas-fingerprinting attempts', 'Feeds the tracker learner and the site panel', s.privacy.canvasDetect));
   }
 
@@ -462,4 +465,40 @@
     });
     if (grp) grp.hidden = !any;
   });
+})();
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const when = (t) => t ? new Date(t).toLocaleString() : 'never';
+  async function status() {
+    const r = await chrome.runtime.sendMessage({ type: 'GS_ONLINE_STATUS' }).catch(() => null); if (!r || !r.ok) return;
+    $('onlineState').textContent = r.online ? 'Online mode is ON' : 'Offline (default)';
+    $('btnUpdateNow').disabled = !r.online; $('btnOnlineCheck').disabled = !r.online;
+    $('onlineInfo').textContent = r.online ? ('Last updated: ' + when(r.updated) + '. ' + r.count.toLocaleString() + ' extra threat sites loaded' + (r.counts && r.counts.phishing ? ' (' + r.counts.phishing + ' fresh phishing)' : '') + '.') : 'Using only the data bundled with the extension.';
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#nav button[data-p="online"]')) status();
+    if (e.target.closest('#onlineToggles')) [400, 2500, 6000].forEach((ms) => setTimeout(status, ms));
+  });
+  $('btnUpdateNow').addEventListener('click', async () => {
+    $('btnUpdateNow').disabled = true; $('onlineInfo').textContent = 'Updating...';
+    const r = await chrome.runtime.sendMessage({ type: 'GS_ONLINE_UPDATE' }).catch(() => null);
+    await status(); if (r && r.error) $('onlineInfo').textContent += ' ' + r.error;
+  });
+  async function check() {
+    const out = $('onlineResult'); out.textContent = 'Checking...';
+    const r = await chrome.runtime.sendMessage({ type: 'GS_ONLINE_CHECK', host: $('onlineHost').value }).catch(() => null);
+    out.textContent = !r ? 'No answer.' : r.ok ? r.text : r.error;
+  }
+  $('btnOnlineCheck').addEventListener('click', check);
+  $('onlineHost').addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+  $('btnMyIp').addEventListener('click', async () => {
+    const out = $('vpnInfo');
+    try {
+      if (!(await chrome.permissions.contains({ origins: ['https://api64.ipify.org/*'] }))) { out.textContent = 'This browser needs to allow contacting api64.ipify.org; use the popup\'s Privacy tab to check your IP.'; return; }
+      const r = await fetch('https://api64.ipify.org?format=json', { credentials: 'omit', cache: 'no-store' }); const j = await r.json();
+      out.textContent = 'Your public IP is ' + j.ip + '. If you use a VPN, this should be the VPN\'s address, not your own. Only you see this; it is not stored.';
+    } catch (_) { out.textContent = 'Could not look up your IP. Check your connection.'; }
+  });
+  $('btnSecureDns').addEventListener('click', () => { chrome.tabs.create({ url: 'chrome://settings/security' }).catch(() => { $('vpnInfo').textContent = 'Open your browser settings > Privacy and security > Security > "Use secure DNS".'; }); });
 })();

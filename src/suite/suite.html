@@ -15,24 +15,25 @@
       <span class="grp" data-i18n="n.overview">Overview</span>
       <button data-p="site" class="on" data-i18n="n.site">This site</button>
       <span class="grp" data-i18n="n.check">Check something</span>
-      <button data-p="scam"None data-i18n="n.scam">Scam check</button>
-      <button data-p="insp"None data-i18n="n.insp">Link, QR &amp; file</button>
-      <button data-p="after"None data-i18n="n.after">After a scam</button>
+      <button data-p="scam" data-i18n="n.scam">Scam check</button>
+      <button data-p="insp" data-i18n="n.insp">Link, QR &amp; file</button>
+      <button data-p="after" data-i18n="n.after">After a scam</button>
       <span class="grp" data-i18n="n.protect">Protection</span>
-      <button data-p="guard"None data-i18n="n.guard">Page warnings</button>
-      <button data-p="lists"None data-i18n="n.lists">Ad &amp; tracker lists</button>
-      <button data-p="noscript"None data-i18n="n.noscript">Script control</button>
-      <button data-p="firewall"None data-i18n="n.firewall">Block rules</button>
-      <button data-p="badger"None data-i18n="n.badger">Trackers found</button>
+      <button data-p="guard" data-i18n="n.guard">Page warnings</button>
+      <button data-p="lists" data-i18n="n.lists">Ad &amp; tracker lists</button>
+      <button data-p="noscript" data-i18n="n.noscript">Script control</button>
+      <button data-p="firewall" data-i18n="n.firewall">Block rules</button>
+      <button data-p="badger" data-i18n="n.badger">Trackers found</button>
       <span class="grp" data-i18n="n.priv">Privacy &amp; safety</span>
-      <button data-p="privacy"None data-i18n="n.privacy">Privacy</button>
-      <button data-p="pw"None data-i18n="n.pw">Passwords</button>
-      <button data-p="lab"None data-i18n="n.lab">Shared computer</button>
-      <button data-p="scan"None data-i18n="n.scan">Browser scan</button>
+      <button data-p="online" data-i18n="n.online">Online mode</button>
+      <button data-p="privacy" data-i18n="n.privacy">Privacy</button>
+      <button data-p="pw" data-i18n="n.pw">Passwords</button>
+      <button data-p="lab" data-i18n="n.lab">Shared computer</button>
+      <button data-p="scan" data-i18n="n.scan">Browser scan</button>
       <span class="grp" data-i18n="n.adv">Advanced</span>
-      <button data-p="logger"None data-i18n="n.logger">Network log</button>
-      <button data-p="hackbar"None data-i18n="n.hackbar">Toolkit</button>
-      <button data-p="about"None data-i18n="n.about">About &amp; limits</button>
+      <button data-p="logger" data-i18n="n.logger">Network log</button>
+      <button data-p="hackbar" data-i18n="n.hackbar">Toolkit</button>
+      <button data-p="about" data-i18n="n.about">About &amp; limits</button>
     </nav>
     <label class="side-lang"><span data-i18n="lang">Language</span> <select data-lang-select><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></label>
   </aside>
@@ -170,6 +171,28 @@
       <h2>Page warnings</h2>
       <p class="lead">Checks pages for common scam patterns as they load. These are heuristics, so a warning means "look carefully", not proof.</p>
       <div id="guardToggles" class="toggles"></div>
+    </section>
+
+    <section id="p-online" class="panel">
+      <h2>Online mode</h2>
+      <p class="lead">Offline is the default: everything runs on your device with the data bundled in the extension. Switch Online mode on to keep that data fresh automatically. Switch it off at any time and the downloaded data is deleted.</p>
+      <div id="onlineToggles" class="toggles"></div>
+      <div class="box" id="onlineBox">
+        <strong id="onlineState">Offline</strong>
+        <p class="hint" id="onlineInfo"></p>
+        <div class="row"><button id="btnUpdateNow" class="primary" type="button">Update now</button></div>
+        <p class="hint">What it contacts: GitHub (public malware and phishing lists). Nothing about you or your browsing is sent; GitHub sees your IP address like any website. It updates when your browser starts, when you come back online, and every 6 hours.</p>
+      </div>
+      <h3>Online site check</h3>
+      <p class="hint">Asks Cloudflare's malware-blocking DNS whether it blocks a site. Only the site name you type is sent, and only when you press Check.</p>
+      <div class="row"><input id="onlineHost" type="text" placeholder="example.com" aria-label="Site name" autocomplete="off" /><button id="btnOnlineCheck" type="button">Check</button></div>
+      <p id="onlineResult" class="hint" role="status"></p>
+      <h3>VPN and network</h3>
+      <p class="hint">An extension cannot be a real VPN: a VPN needs servers, and running them would mean handling your traffic. SafeLink does not do that. It helps in three honest ways instead:</p>
+      <div id="vpnToggles" class="toggles"></div>
+      <div class="row"><button id="btnMyIp" type="button">Show my public IP</button><button id="btnSecureDns" type="button">Open secure DNS setting</button></div>
+      <p id="vpnInfo" class="hint" role="status"></p>
+      <p class="hint">For a real VPN, use a reputable provider's own app, for example <a href="https://protonvpn.com" target="_blank" rel="noopener noreferrer">Proton VPN</a> (has a free plan) or <a href="https://one.one.one.one" target="_blank" rel="noopener noreferrer">Cloudflare WARP</a>. These are third-party services, not part of SafeLink; read their privacy terms first. Avoid unknown "free VPN" extensions.</p>
     </section>
 
     <section id="p-privacy" class="panel">
