@@ -15,7 +15,7 @@ All-in-one safe-browsing extension: scam and phishing guard, ad/tracker/miner bl
 
 ## Privacy
 - Settings you choose are stored locally. Download warnings, per-tab logs and "tracker seen on" lists are session-only and vanish when the browser closes.
-- No analytics, no remote code, no account. Optional online features are off by default. One is a daily refresh of the public URLhaus malware-hostname list from GitHub (Control Center > Privacy): nothing about you is sent, but GitHub sees your IP like any website, and the stored list is deleted when you switch it off.
+- No analytics, no remote code, no account. Online mode is off by default (Control Center > Online mode). When on, it refreshes public malware and phishing lists from GitHub at browser start, when you come back online and every 6 hours, and enables an on-demand site check against Cloudflare's malware-blocking DNS (only the typed site name is sent). Nothing about you is sent, but those hosts see your IP like any website. Switching it off deletes the downloaded data. SafeLink is not a VPN; the VPN panel offers a WebRTC leak shield and points to reputable VPN providers.
 
 ## Notes
 - Chrome's Manifest V3 cannot run uBlock-style scriptlets or procedural filters, so this is not a full uBlock Origin replacement.
