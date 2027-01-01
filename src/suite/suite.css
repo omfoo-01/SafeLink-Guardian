@@ -69,5 +69,5 @@ button.primary:hover { filter:brightness(1.07); }
 #consentDlg::backdrop { background: rgba(15, 23, 42, .55); }
 .consent-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 8px 0; display: block; overflow-x: auto; }
 .consent-tbl th, .consent-tbl td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bd); vertical-align: top; }
-#p-online input[type=text], #p-online input[type=number] { padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); color: var(--tx); font: inherit; min-width: 0; }
+#p-online input[type=text], #p-online input[type=number], #p-online input[type=password] { padding: 8px 10px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); color: var(--tx); font: inherit; min-width: 0; }
 #vpnPort, #p-online #vpnPort { width: 90px; }

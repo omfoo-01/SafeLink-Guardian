@@ -205,8 +205,33 @@
 
       <h3>Network helpers</h3>
       <div id="vpnToggles" class="toggles"></div>
-      <div class="row"><button id="btnMyIp" type="button">Show my public IP</button><button id="btnSecureDns" type="button">Open secure DNS setting</button></div>
+      <div class="row"><button id="btnMyIp" type="button">Show my public IP</button><button id="btnSecureDns" type="button">Open secure DNS setting</button><button id="btnNetInfo" type="button">Check this network</button><button id="btnSpeedTest" type="button">Test speed</button></div>
       <p id="vpnInfo" class="hint" role="status"></p>
+      <p id="netInfo" class="hint" role="status"></p>
+      <p id="speedInfo" class="hint" role="status"></p>
+
+      <h3>Recently flagged (sample)</h3>
+      <p class="hint">A few of the newest entries from the public phishing feed, shown only as an example of what the update just loaded.</p>
+      <p id="recentSamples" class="hint"></p>
+
+      <h3>Extra checks with your own API key (optional, off unless added)</h3>
+      <p class="hint">These use services that require a personal key. SafeLink stores each key only in your browser (never synced, never sent to us) and sends it only to that one service, exactly as typed.</p>
+      <div class="box">
+        <div class="row"><label>VirusTotal key <input id="vtKey" type="password" placeholder="paste your free API key" autocomplete="off" /></label><button id="btnVtSave" type="button">Save</button><button id="btnVtClear" type="button">Clear</button><span id="vtKeyState" class="hint"></span></div>
+        <p class="hint">Get a free key at <a href="https://www.virustotal.com/gui/join-us" target="_blank" rel="noopener noreferrer">virustotal.com</a>. Looks up an existing public report only — nothing of yours is uploaded or scanned.</p>
+        <div class="row"><input id="vtUrl" type="text" placeholder="Link to check on VirusTotal" autocomplete="off" /><button id="btnVtCheck" type="button">Check</button></div>
+        <p id="vtResult" class="hint" role="status"></p>
+      </div>
+      <div class="box">
+        <div class="row"><label>Have I Been Pwned key <input id="hibpKey" type="password" placeholder="paste your API key" autocomplete="off" /></label><button id="btnHibpSave" type="button">Save</button><button id="btnHibpClear" type="button">Clear</button><span id="hibpKeyState" class="hint"></span></div>
+        <p class="hint">Get a key at <a href="https://haveibeenpwned.com/API/Key" target="_blank" rel="noopener noreferrer">haveibeenpwned.com</a> (paid, by its own maker). Checks one email against known public breaches.</p>
+        <div class="row"><input id="hibpEmail" type="text" placeholder="email@example.com" autocomplete="off" /><button id="btnHibpCheck" type="button">Check</button></div>
+        <p id="hibpResult" class="hint" role="status"></p>
+      </div>
+
+      <h3>More external reports</h3>
+      <p class="hint">Open the address you checked above on a public scanner, in a new tab. No key needed; nothing is sent by SafeLink.</p>
+      <div class="row"><button id="btnOpenVt" type="button">Open on VirusTotal</button><button id="btnOpenGsb" type="button">Open on Google Safe Browsing</button><button id="btnOpenUrlscan" type="button">Open on urlscan.io</button></div>
     </section>
 
     <dialog id="consentDlg" aria-labelledby="consentTitle">
@@ -219,6 +244,10 @@
         <tr><td>Domain registry lookup (rdap.org and registries)</td><td>Only when you press Check</td><td>The domain name, and your IP address</td></tr>
         <tr><td>A short link's own server</td><td>Only when you check a short link</td><td>Your IP address and that the link was opened (no cookies sent)</td></tr>
         <tr><td>Your VPN/proxy server</td><td>Only if you connect one</td><td>Every site you visit while connected. Choose one you trust</td></tr>
+        <tr><td>urlscan.io (public scan archive)</td><td>Only when you press Check</td><td>The domain name, and your IP address</td></tr>
+        <tr><td>ipwho.is (network lookup)</td><td>Only when you press "Check this network"</td><td>Your IP address (to describe your own network back to you)</td></tr>
+        <tr><td>cloudflare.com (speed test)</td><td>Only when you press "Test speed"</td><td>Your IP address</td></tr>
+        <tr><td>VirusTotal / Have I Been Pwned</td><td>Only if you add your own key and press Check</td><td>The link or email you typed, sent with your key, directly to that service</td></tr>
       </table>
       <p><b>Never sent:</b> your browsing history, page contents, passwords, cookies or personal details. SafeLink has no account and no server of its own.</p>
       <p class="hint">You can switch back to offline at any time. Downloaded data is then deleted.</p>
@@ -228,6 +257,9 @@
     <section id="p-privacy" class="panel">
       <h2>Privacy signals</h2>
       <div id="privToggles" class="toggles"></div>
+      <h3>Account security checkups</h3>
+      <p class="hint">These open each provider's own official security-review page in a new tab. SafeLink does not connect to your account or see anything there.</p>
+      <div class="row"><button id="btnGoogleCheckup" type="button">Google Security Checkup</button><button id="btnMsCheckup" type="button">Microsoft Security Checkup</button></div>
     </section>
 
     <section id="p-logger" class="panel">

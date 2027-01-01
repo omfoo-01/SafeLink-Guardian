@@ -440,6 +440,12 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
         }
         return { ok: true };
       }
+      case 'GS_NETWORK_INFO': return networkInfo();
+      case 'GS_VPN_SPEEDTEST': return speedTest();
+      case 'GS_API_KEY_STATUS': return apiKeyStatus();
+      case 'GS_API_KEY_SET': return apiKeySet(message.name, message.value);
+      case 'GS_VT_CHECK': return vtCheck(message.url);
+      case 'GS_HIBP_CHECK': return hibpCheck(message.email);
       case 'GS_ONLINE_CONSENT': { if (message.accept === true) { await chrome.storage.local.set({ onlineConsent: CONSENT_VERSION }); return { ok: true }; } return { ok: false }; }
       case 'GS_ONLINE_ANALYZE': return onlineAnalyze(message.input);
       case 'GS_VPN_STATUS': return vpnStatus();
@@ -555,24 +561,24 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
       if (!force && prev && Date.now() - prev.updated < REFRESH_STALE_MS) return { refreshed: false };
       const all = new Set(); const counts = {}; const errors = [];
       try { const d = parseThreatDomains(await getText(URLHAUS_URL)); counts.malware = d.length; d.forEach((x) => all.add(x)); } catch (e) { errors.push('malware list'); }
-      let phish = 0;
+      let phish = 0; const samples = [];
       for (const feed of PHISH_FEEDS) {
         try {
           const names = (await getText(PHISH_BASE + feed + '/' + feed + '.manifest.txt')).split('\n').map((x) => x.trim()).filter((x) => /^[A-Za-z0-9._-]+\.txt$/.test(x)).slice(0, 6);
-          for (const n of names) for (const d of parseThreatDomains(await getText(PHISH_BASE + feed + '/' + n))) { if (!all.has(d)) phish++; all.add(d); }
+          for (const n of names) for (const d of parseThreatDomains(await getText(PHISH_BASE + feed + '/' + n))) { if (!all.has(d)) { phish++; if (samples.length < 5) samples.push(d); } all.add(d); }
         } catch (e) { errors.push('phishing feed'); }
       }
       counts.phishing = phish;
       if (all.size < 100 && prev) return { refreshed: false, error: 'Could not update (' + errors.join(', ') + '). Using the last saved data.' };
       if (all.size < 100) return { refreshed: false, error: 'Could not download the lists. Check your connection.' };
-      await chrome.storage.local.set({ refreshedThreats: { updated: Date.now(), domains: Array.from(all).slice(0, REFRESH_MAX_LINES), counts } });
+      await chrome.storage.local.set({ refreshedThreats: { updated: Date.now(), domains: Array.from(all).slice(0, REFRESH_MAX_LINES), counts, samples } });
       return { refreshed: true, count: all.size, counts, partial: errors.length > 0 };
     } catch (e) { return { refreshed: false, error: 'Could not download the lists.' }; }
   }
   async function refreshStatus() {
     await ready();
     const v = (await chrome.storage.local.get('refreshedThreats')).refreshedThreats;
-    return { ok: true, online: !!state.privacy.refreshLists, updated: v ? v.updated : 0, count: v ? v.domains.length : 0, counts: v ? v.counts || {} : {} };
+    return { ok: true, online: !!state.privacy.refreshLists, updated: v ? v.updated : 0, count: v ? v.domains.length : 0, counts: v ? v.counts || {} : {}, samples: v ? v.samples || [] : [] };
   }
   // One-off, user-started lookup: asks Cloudflare's malware-blocking DNS whether it blocks a hostname. Sends only that hostname.
   async function onlineCheck(host) {
@@ -594,7 +600,7 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
   }
 
   // ---------- online mode: consent, link follow-up, domain age, proxy/VPN connector ----------
-  const CONSENT_VERSION = 2;
+  const CONSENT_VERSION = 3;
   async function hasConsent() { return (await chrome.storage.local.get('onlineConsent')).onlineConsent === CONSENT_VERSION; }
   const SHORTENERS = ['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'is.gd', 'ow.ly', 'buff.ly', 'rebrand.ly', 'cutt.ly', 'shorturl.at', 'rb.gy', 'tiny.cc', 't.ly', 'lnkd.in', 'bl.ink', 'v.gd'];
   const isPrivateHost = (h) => h === 'localhost' || /\.(local|internal|lan)$/.test(h) || /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h.includes(':') || /^\[/.test(h);
@@ -641,8 +647,108 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
         } else out.steps.push({ level: 'info', text: 'No registration date was published for this domain.' });
       } else out.steps.push({ level: 'info', text: 'Domain age is not available for this domain.' });
     } catch (_) { out.steps.push({ level: 'info', text: 'Domain age lookup unavailable right now.' }); }
+    try {
+      const r = await timed('https://urlscan.io/api/v1/search/?q=domain:%22' + encodeURIComponent(host) + '%22&size=5', {}, 8000);
+      if (r.ok) {
+        const j = await r.json(); const n = (j.results || []).length;
+        out.steps.push({ level: 'info', text: n ? ('Publicly scanned ' + n + '+ time(s) before on urlscan.io (a public scan archive).') : 'No public urlscan.io record found for this domain yet.' });
+      }
+    } catch (_) { /* optional extra signal */ }
+    out.reportHost = host;
     return out;
   }
+
+  // One-off, user-started lookup: identifies the network you're on (ISP/org name) so you can judge whether
+  // it looks like a shared/public connection. Only your own public IP is looked up, by the lookup service itself.
+  async function networkInfo() {
+    await ready();
+    if (!state.privacy.refreshLists) return { ok: false, error: 'Turn on Online mode first.' };
+    try {
+      const r = await timed('https://ipwho.is/', {}, 8000);
+      const j = await r.json();
+      if (!j || j.success === false) return { ok: false, error: 'Could not identify this network right now.' };
+      const org = String(j.connection && (j.connection.org || j.connection.isp) || 'Unknown network');
+      const asn = j.connection && j.connection.asn;
+      const city = [j.city, j.country].filter(Boolean).join(', ');
+      const hint = /hotel|guest|wifi|wi-fi|hotspot|airport|caf[ée]|library|campus|free|public/i.test(org)
+        ? 'This looks like a shared or public network. Consider the VPN connector above.'
+        : /mobile|cellular|wireless broadband/i.test(org)
+        ? 'This looks like a mobile data connection.'
+        : 'This looks like a home or office internet connection.';
+      return { ok: true, org, asn, city, hint };
+    } catch (e) { return { ok: false, error: 'Could not reach the lookup service.' }; }
+  }
+  // Round-trip time to a small, fixed public endpoint. Measures through whatever proxy/VPN is currently set.
+  async function speedTest() {
+    await ready();
+    if (!state.privacy.refreshLists) return { ok: false, error: 'Turn on Online mode first.' };
+    try {
+      const t0 = Date.now();
+      const r = await timed('https://cloudflare.com/cdn-cgi/trace', { cache: 'no-store' }, 9000);
+      if (!r.ok) return { ok: false, error: 'No answer from the test server.' };
+      await r.text();
+      return { ok: true, ms: Date.now() - t0 };
+    } catch (e) { return { ok: false, error: 'Timed out or blocked — the current server may be slow or down.' }; }
+  }
+  // ---------- bring-your-own API keys (optional, stored locally only, used only as typed, never modified) ----------
+  const API_KEYS = ['vt', 'hibp'];
+  async function apiKeyStatus() {
+    const k = (await chrome.storage.local.get('apiKeys')).apiKeys || {};
+    const out = {}; for (const name of API_KEYS) out[name] = !!(k[name] && k[name].length > 8);
+    return { ok: true, keys: out };
+  }
+  async function apiKeySet(name, value) {
+    if (!API_KEYS.includes(name)) return { ok: false, error: 'Unknown key.' };
+    const v = String(value || '').trim();
+    if (v && (v.length < 8 || v.length > 200)) return { ok: false, error: 'That does not look like a valid key.' };
+    const k = (await chrome.storage.local.get('apiKeys')).apiKeys || {};
+    if (v) k[name] = v; else delete k[name];
+    await chrome.storage.local.set({ apiKeys: k });
+    return { ok: true };
+  }
+  // VirusTotal: looks up an EXISTING public report only (no new scan is submitted, so no file/URL content of yours
+  // is uploaded to VirusTotal — only the address is sent, exactly like the other checks above). Needs your own
+  // free API key (virustotal.com/gui/join-us), entered below; SafeLink never sees or stores it anywhere but your browser.
+  function b64url(s) { return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  async function vtCheck(url) {
+    await ready();
+    if (!state.privacy.refreshLists) return { ok: false, error: 'Turn on Online mode first.' };
+    const keys = (await chrome.storage.local.get('apiKeys')).apiKeys || {};
+    if (!keys.vt) return { ok: false, error: 'Add your own free VirusTotal API key below first.' };
+    let u; try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : 'https://' + url); } catch (_) { return { ok: false, error: 'Not a valid link.' }; }
+    try {
+      const id = b64url(u.href);
+      const r = await timed('https://www.virustotal.com/api/v3/urls/' + id, { headers: { 'x-apikey': keys.vt } }, 9000);
+      if (r.status === 404) return { ok: true, found: false, text: 'Not in VirusTotal\u2019s database yet (no existing report).' };
+      if (r.status === 401) return { ok: false, error: 'VirusTotal rejected that API key.' };
+      if (!r.ok) return { ok: false, error: 'VirusTotal did not answer (' + r.status + ').' };
+      const j = await r.json(); const st = j.data && j.data.attributes && j.data.attributes.last_analysis_stats;
+      if (!st) return { ok: true, found: false, text: 'No analysis stats in the report.' };
+      const flagged = (st.malicious || 0) + (st.suspicious || 0);
+      return { ok: true, found: true, malicious: st.malicious || 0, suspicious: st.suspicious || 0, harmless: st.harmless || 0,
+        text: flagged ? (flagged + ' security vendor(s) flag this URL on VirusTotal.') : 'No security vendors flag this URL on VirusTotal.' };
+    } catch (e) { return { ok: false, error: 'Could not reach VirusTotal.' }; }
+  }
+  // Have I Been Pwned: checks one email against known public breaches. Needs your own paid API key
+  // (haveibeenpwned.com/API/Key); SafeLink never sees or stores it anywhere but your browser.
+  async function hibpCheck(email) {
+    await ready();
+    if (!state.privacy.refreshLists) return { ok: false, error: 'Turn on Online mode first.' };
+    const keys = (await chrome.storage.local.get('apiKeys')).apiKeys || {};
+    if (!keys.hibp) return { ok: false, error: 'Add your own Have I Been Pwned API key below first.' };
+    const e = String(email || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 254) return { ok: false, error: 'Enter a valid email address.' };
+    try {
+      const r = await timed('https://haveibeenpwned.com/api/v3/breachedaccount/' + encodeURIComponent(e) + '?truncateResponse=true', { headers: { 'hibp-api-key': keys.hibp } }, 9000);
+      if (r.status === 404) return { ok: true, breaches: [], text: 'No breaches found for this address.' };
+      if (r.status === 401) return { ok: false, error: 'Have I Been Pwned rejected that API key.' };
+      if (r.status === 429) return { ok: false, error: 'Too many requests — wait a minute and try again.' };
+      if (!r.ok) return { ok: false, error: 'Have I Been Pwned did not answer (' + r.status + ').' };
+      const j = await r.json(); const names = j.map((b) => b.Name);
+      return { ok: true, breaches: names, text: names.length + ' known breach(es) include this address: ' + names.slice(0, 8).join(', ') + (names.length > 8 ? '\u2026' : '') };
+    } catch (e2) { return { ok: false, error: 'Could not reach Have I Been Pwned.' }; }
+  }
+
   // Proxy connector ("bring your own VPN/proxy"): routes this browser through a server the user supplies. SafeLink provides no servers.
   const IPV4_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
   const pacFor = (scheme, host, port) => {
@@ -686,5 +792,5 @@ if (typeof importScripts === 'function') importScripts('../core/filter-parser.js
 
   chrome.runtime.onInstalled.addListener(() => { ready(); });
   ready();
-  self.SafeLinkSuiteBg = { syncStatic, syncAll, ready, parseThreatDomains, refreshThreats, onlineCheck };
+  self.SafeLinkSuiteBg = { syncStatic, syncAll, ready, parseThreatDomains, refreshThreats, onlineCheck, networkInfo, vtCheck, hibpCheck };
 })();
