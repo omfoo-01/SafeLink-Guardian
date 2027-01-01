@@ -476,6 +476,7 @@
     $('onlineState').textContent = r.online ? 'Online mode is ON' : 'Offline (default)';
     ['btnUpdateNow', 'btnOnlineCheck', 'btnVpnConnect'].forEach((k) => { $(k).disabled = !r.online; });
     $('onlineInfo').textContent = r.online ? ('Last updated: ' + when(r.updated) + '. ' + r.count.toLocaleString() + ' extra threat sites loaded' + (r.counts && r.counts.phishing ? ' (' + r.counts.phishing + ' fresh phishing)' : '') + '.') : 'Using only the data bundled with the extension.';
+    $('recentSamples').textContent = r.samples && r.samples.length ? r.samples.join(', ') : (r.online ? 'None captured yet.' : '');
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest('#nav button[data-p="online"]')) status();
@@ -498,6 +499,8 @@
       if (a) add(a.score >= 50 ? 'bad' : a.score >= 25 ? 'warn' : 'ok', 'SafeLink checks: risk ' + a.score + '/100' + (a.reasons && a.reasons.length ? ' - ' + a.reasons.slice(0, 3).map((x) => x.title).join('; ') : ' - nothing suspicious in the address itself.'));
     } catch (_) { /* local check optional */ }
     add('info', 'These are guesses from public data and programmed rules. They can be wrong.');
+    window.__slLastUrl = r.finalUrl; window.__slLastHost = r.reportHost || '';
+    const vu = $('vtUrl'); if (vu && !vu.value) vu.value = r.finalUrl;
   }
   $('btnOnlineCheck').addEventListener('click', check);
   $('onlineHost').addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
@@ -542,4 +545,62 @@ function askConsent() {
     await vpn();
   });
   $('btnVpnDisconnect').addEventListener('click', async () => { await chrome.runtime.sendMessage({ type: 'GS_VPN_DISCONNECT' }).catch(() => null); await vpn(); });
+})();
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  $('btnNetInfo').addEventListener('click', async () => {
+    const out = $('netInfo'); out.textContent = 'Checking...';
+    const r = await chrome.runtime.sendMessage({ type: 'GS_NETWORK_INFO' }).catch(() => null);
+    out.textContent = !r ? 'No answer.' : r.ok ? (r.org + (r.city ? ' - ' + r.city : '') + '. ' + r.hint) : r.error;
+  });
+  $('btnSpeedTest').addEventListener('click', async () => {
+    const out = $('speedInfo'); out.textContent = 'Testing...';
+    const r = await chrome.runtime.sendMessage({ type: 'GS_VPN_SPEEDTEST' }).catch(() => null);
+    out.textContent = !r ? 'No answer.' : r.ok ? ('Round trip: ' + r.ms + ' ms to a public test server (through your current connection, VPN/proxy included if connected).') : r.error;
+  });
+  $('btnGoogleCheckup').addEventListener('click', () => chrome.tabs.create({ url: 'https://myaccount.google.com/security-checkup' }).catch(() => {}));
+  $('btnMsCheckup').addEventListener('click', () => chrome.tabs.create({ url: 'https://account.microsoft.com/security' }).catch(() => {}));
+
+  function openReport(build) {
+    const host = window.__slLastHost || ($('onlineHost') && $('onlineHost').value.trim());
+    const url = window.__slLastUrl || host;
+    if (!url) { toastMaybe('Check a link or site first.'); return; }
+    chrome.tabs.create({ url: build(url, host) }).catch(() => {});
+  }
+  function toastMaybe(t) { const n = $('toast'); if (n) { n.textContent = t; n.classList.add('on'); setTimeout(() => n.classList.remove('on'), 2200); } }
+  $('btnOpenVt').addEventListener('click', () => openReport((u) => 'https://www.virustotal.com/gui/url/search/' + encodeURIComponent(u)));
+  $('btnOpenGsb').addEventListener('click', () => openReport((u) => 'https://transparencyreport.google.com/safe-browsing/search?url=' + encodeURIComponent(u)));
+  $('btnOpenUrlscan').addEventListener('click', () => openReport((u, h) => 'https://urlscan.io/search/#domain%3A' + encodeURIComponent(h || u)));
+
+  async function refreshKeyState() {
+    const r = await chrome.runtime.sendMessage({ type: 'GS_API_KEY_STATUS' }).catch(() => null);
+    if (!r || !r.ok) return;
+    $('vtKeyState').textContent = r.keys.vt ? 'Key saved' : 'No key saved';
+    $('hibpKeyState').textContent = r.keys.hibp ? 'Key saved' : 'No key saved';
+    $('btnVtCheck').disabled = !r.keys.vt; $('btnHibpCheck').disabled = !r.keys.hibp;
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('#nav button[data-p="online"]')) refreshKeyState(); });
+  $('btnVtSave').addEventListener('click', async () => {
+    const r = await chrome.runtime.sendMessage({ type: 'GS_API_KEY_SET', name: 'vt', value: $('vtKey').value }).catch(() => null);
+    if (r && r.ok) { $('vtKey').value = ''; toastMaybe('Saved'); } else toastMaybe((r && r.error) || 'Could not save.');
+    await refreshKeyState();
+  });
+  $('btnVtClear').addEventListener('click', async () => { await chrome.runtime.sendMessage({ type: 'GS_API_KEY_SET', name: 'vt', value: '' }).catch(() => null); await refreshKeyState(); });
+  $('btnHibpSave').addEventListener('click', async () => {
+    const r = await chrome.runtime.sendMessage({ type: 'GS_API_KEY_SET', name: 'hibp', value: $('hibpKey').value }).catch(() => null);
+    if (r && r.ok) { $('hibpKey').value = ''; toastMaybe('Saved'); } else toastMaybe((r && r.error) || 'Could not save.');
+    await refreshKeyState();
+  });
+  $('btnHibpClear').addEventListener('click', async () => { await chrome.runtime.sendMessage({ type: 'GS_API_KEY_SET', name: 'hibp', value: '' }).catch(() => null); await refreshKeyState(); });
+  $('btnVtCheck').addEventListener('click', async () => {
+    const out = $('vtResult'); out.textContent = 'Checking...';
+    const r = await chrome.runtime.sendMessage({ type: 'GS_VT_CHECK', url: $('vtUrl').value }).catch(() => null);
+    out.textContent = !r ? 'No answer.' : r.ok ? r.text : r.error;
+  });
+  $('btnHibpCheck').addEventListener('click', async () => {
+    const out = $('hibpResult'); out.textContent = 'Checking...';
+    const r = await chrome.runtime.sendMessage({ type: 'GS_HIBP_CHECK', email: $('hibpEmail').value }).catch(() => null);
+    out.textContent = !r ? 'No answer.' : r.ok ? r.text : r.error;
+  });
 })();
